@@ -1,0 +1,54 @@
+{
+  "name": "veggix-vegas",
+  "version": "0.5.2",
+  "description": "Veggix Vegas 0.5.2 - Advanced multi-track video editor",
+  "main": "main.js",
+  "author": {
+    "name": "Veggix Vegas",
+    "email": "baic.srdjan24@gmail.com"
+  },
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist:deb": "electron-builder --linux deb",
+    "dist:appimage": "electron-builder --linux AppImage",
+    "dist:linux": "electron-builder --linux deb AppImage"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "org.veggix.vegas",
+    "productName": "Veggix Vegas",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*",
+      "assets/**/*",
+      "package.json",
+      "!**/*.backup*",
+      "!**/*.bak-*",
+      "!**/*.before-*",
+      "!**/preview-backup*/**",
+      "build/icons/png/**/*"
+    ],
+    "linux": {
+      "category": "AudioVideo",
+      "target": [
+        "deb",
+        "AppImage"
+      ],
+      "executableName": "veggix-vegas",
+      "icon": "build/icons/png/512x512.png",
+      "maintainer": "Veggix Vegas Maintainer <baic.srdjan24@gmail.com>",
+      "syncDesktopName": true
+    },
+    "artifactName": "${productName}-${version}-${arch}.${ext}"
+  },
+  "homepage": "https://github.com/srdjanbaic/VeggixVegas",
+  "desktopName": "Veggix Vegas"
+}

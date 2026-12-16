@@ -1,0 +1,441 @@
+*{box-sizing:border-box} :root{--bg:#17191d;--panel:#202329;--panel2:#252a31;--line:#363c45;--text:#e7eaf0;--muted:#929aa6;--accent:#e5a22d;--blue:#3987c9}body{margin:0;background:var(--bg);color:var(--text);font:13px Inter,Segoe UI,Arial,sans-serif;overflow:hidden}.topbar{height:58px;background:#111317;border-bottom:1px solid #30343b;display:flex;align-items:center;padding:0 16px;gap:28px}.brand{display:flex;align-items:center;gap:10px;min-width:205px}.brandmark{background:var(--accent);color:#151515;font-size:23px;font-weight:900;width:34px;height:34px;display:grid;place-items:center;border-radius:5px}.brand b{letter-spacing:1.2px;font-size:13px}.brand small{display:block;color:#8c939e;font-size:9px;letter-spacing:1.5px;margin-top:3px}.menus{display:flex;gap:5px}.menus button,.toolbar button,.timeline-actions button,.panel-head button,.transport button{border:0;background:transparent;color:#cbd0d8;padding:8px 10px;border-radius:4px;cursor:pointer}.menus button:hover,.toolbar button:hover,.timeline-actions button:hover{background:#343a43;color:white}.top-right{margin-left:auto;color:#9da5af;display:flex;align-items:center;gap:10px}.status-dot{width:7px;height:7px;background:#65c786;border-radius:50%}.toolbar{height:46px;background:#252930;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 12px;gap:5px}.toolbar button{font-size:12px}.toolbar .primary{background:#b77b1c;color:#171717;font-weight:700}.tool-sep{height:23px;border-left:1px solid #444b55;margin:0 7px}.hint{margin-left:auto;color:#7f8792;font-size:11px}.workspace{height:calc(100vh - 132px);display:grid;grid-template-columns:260px minmax(500px,1fr) 250px;gap:7px;padding:7px}.panel,.preview-panel,.timeline-panel{background:var(--panel);border:1px solid var(--line);border-radius:5px;min-height:0}.media-panel,.inspector{display:flex;flex-direction:column}.panel-head{height:38px;min-height:38px;padding:0 11px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;font-size:11px;letter-spacing:.7px}.panel-head button{font-size:17px;padding:2px 8px}.media-tools{display:flex;padding:8px;gap:5px}.media-tools input,.media-tools select,.settings select,.inspector input,.inspector select{min-width:0;background:#171a1f;border:1px solid #3a414b;color:#dfe3e9;border-radius:3px;padding:7px;font-size:11px}.media-tools input{width:55%;}.media-tools select{flex:1}.media-list{overflow:auto;flex:1;padding:5px}.media-item{display:flex;gap:9px;align-items:center;padding:9px 7px;border-radius:4px;border-bottom:1px solid #2d323a;cursor:grab}.media-item:hover{background:#2b3038}.media-icon{width:34px;height:30px;background:#343b45;border-radius:4px;display:grid;place-items:center;color:#e6aa3c;font-size:15px}.media-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}.media-meta{color:var(--muted);font-size:10px;margin-top:4px}.panel-foot,.timeline-foot{height:30px;border-top:1px solid var(--line);padding:0 9px;display:flex;justify-content:space-between;align-items:center;color:#87909b;font-size:10px}.center{display:grid;grid-template-rows:minmax(270px,43%) minmax(250px,1fr);gap:7px;min-width:0;min-height:0}.preview-panel{display:flex;flex-direction:column;min-height:0}.preview-stage{background:#090a0c;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}.preview-placeholder{display:flex;align-items:center;flex-direction:column;color:#737b86;gap:7px}.preview-placeholder b{letter-spacing:3px;color:#a2a8b1}.play-emblem{width:45px;height:45px;border:1px solid #5d646f;border-radius:50%;display:grid;place-items:center;color:var(--accent);font-size:17px}#video-preview,#image-preview{display:none;max-width:100%;max-height:100%;object-fit:contain}#video-preview.active,#image-preview.active{display:block}.transport{height:38px;display:flex;align-items:center;gap:5px;padding:0 10px;border-top:1px solid var(--line)}.transport button{font-size:12px}.transport .play{background:#a8731d;color:#171717;width:31px}.transport-spacer{flex:1}#play-state{font-size:10px;color:#9ca4ae}.timeline-panel{display:flex;flex-direction:column;min-height:0}.timeline-head{height:38px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;border-bottom:1px solid var(--line)}.timeline-head b{font-size:11px;letter-spacing:.7px}.muted{color:var(--muted);font-size:10px;margin-left:10px}.timeline-actions{display:flex;gap:3px}.timeline-actions button{font-size:11px;padding:5px 8px}.timeline-scroll{overflow:auto;flex:1;position:relative}.timeline-inner{position:relative;min-width:100%;width:1800px}.ruler{height:27px;border-bottom:1px solid #454c56;position:relative;background:repeating-linear-gradient(90deg,transparent 0,transparent 99px,#424954 100px)}.ruler-label{position:absolute;left:6px;top:7px;color:#929aa5;font-size:9px}.track{height:70px;border-bottom:1px solid #3a4049;display:flex;position:relative;background:repeating-linear-gradient(90deg,transparent 0,transparent 99px,#303640 100px)}.track-label{position:sticky;left:0;width:75px;flex:0 0 75px;background:#252a31;border-right:1px solid #414852;z-index:3;padding:8px 6px;color:#aab2bc;font-size:10px}.track-lane{position:relative;flex:1}.clip{position:absolute;top:7px;height:55px;border-radius:4px;background:#315c7b;border:1px solid #4e8bb2;overflow:hidden;cursor:pointer;min-width:18px;color:#fff;padding:6px 7px;font-size:10px;white-space:nowrap;text-overflow:ellipsis}.clip.audio{background:#496b43;border-color:#6d985f}.clip.image{background:#765b36;border-color:#b68b4a}.clip.selected{outline:2px solid #f1b443;z-index:2}.clip small{display:block;opacity:.75;margin-top:5px}.playhead{position:absolute;top:0;bottom:0;left:75px;width:1px;background:#f4c04e;z-index:5;pointer-events:none}.playhead-cap{position:absolute;top:0;left:-5px;width:11px;height:10px;background:#f4c04e;clip-path:polygon(0 0,100% 0,50% 100%)}.empty-track{position:absolute;left:90px;top:24px;color:#59616c;font-size:10px;pointer-events:none}.on{color:#6dc18a}.inspector-content{padding:12px;overflow:auto;flex:1}.empty{color:#737d89;text-align:center;padding:24px 10px;font-size:11px;line-height:1.6}.settings{padding:10px;display:grid;gap:10px}.settings label,.prop{display:grid;gap:5px;color:#9ca5b0;font-size:10px}.prop{margin-bottom:11px}.prop input,.prop select{width:100%}.prop-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.inspector-actions{display:flex;gap:6px}.inspector-actions button{background:#333a44;border:0;color:#eee;padding:7px;border-radius:3px;cursor:pointer}footer{height:28px;background:#111317;border-top:1px solid #30343b;display:flex;align-items:center;justify-content:space-between;padding:0 12px;color:#7e8792;font-size:10px}@media(max-width:1150px){.workspace{grid-template-columns:210px minmax(420px,1fr) 210px}.hint{display:none}}
+.modal{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:20}.modal.hidden{display:none}.modal-card{width:min(460px,92vw);background:#252a31;border:1px solid #515965;border-radius:7px;padding:18px;box-shadow:0 18px 70px #000b}.modal-title{display:flex;justify-content:space-between;align-items:center;letter-spacing:1px}.modal-title button{background:none;border:0;color:#ddd;font-size:22px;cursor:pointer}.modal-note{color:#a4adb8;font-size:11px;line-height:1.5}.modal-card label{display:grid;gap:6px;margin:13px 0;color:#aeb6c0;font-size:11px}.modal-card input,.modal-card select{background:#171a1f;border:1px solid #424a55;border-radius:4px;color:#eee;padding:9px}.render-progress{height:8px;background:#11151a;border-radius:9px;overflow:hidden;margin:18px 0 8px}.render-progress div{height:100%;width:0;background:#e5a22d;transition:width .2s}#render-status{font-size:11px;color:#9ba4af}.modal-buttons{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.modal-buttons button{border:0;border-radius:4px;padding:9px 14px;cursor:pointer}.modal-buttons .primary{background:#d99a2c;color:#171717;font-weight:700}.modal-buttons .secondary{background:#3a414b;color:#eee}
+
+.marker-strip{height:34px;display:flex;align-items:center;gap:12px;padding:0 10px;background:#1b1e23;border:1px solid var(--line);border-radius:4px;color:#89929e;font-size:10px;overflow:hidden}.marker-strip>span{font-weight:700;letter-spacing:.6px}.marker-chip{background:#51401f;color:#f0c36b;border:1px solid #8a6a2d;border-radius:3px;padding:4px 7px;cursor:pointer;white-space:nowrap}.timeline-actions button{white-space:nowrap}.clip{user-select:none}.clip .trim-handle{position:absolute;top:0;bottom:0;width:6px;background:#ffffff20;cursor:ew-resize}.clip .trim-left{left:0}.clip .trim-right{right:0}.clip.dragging{opacity:.65}.track-label{cursor:context-menu}.track-label:hover{color:#f0bd58}.toolbar button:disabled{opacity:.4;cursor:not-allowed}
+
+.playhead.snapped{
+  width:3px;
+  box-shadow:0 0 9px #f4c04e;
+}
+.inspector{
+  position:relative;
+  z-index:10;
+  pointer-events:auto;
+}
+.inspector-content,
+.inspector-content input,
+.inspector-content select,
+.inspector-content button{
+  pointer-events:auto;
+}
+
+.inspector-section{font-size:10px;font-weight:700;letter-spacing:1px;color:#e5aa42;border-bottom:1px solid #424852;padding:10px 0 6px;margin:5px 0 10px}.check-prop{display:flex;align-items:center;gap:6px;color:#aeb6c0;font-size:10px}.check-prop input{width:auto;accent-color:#e5a22d}.inspector-actions button:hover{background:#4a5360}.inspector-content input[type=range]{padding:0;accent-color:#e5a22d}
+
+
+/* Preview sizing and reliable inspector hit-testing */
+.preview-stage { min-width:0; min-height:0; isolation:isolate; }
+#video-preview.active, #image-preview.active {
+  position:absolute;
+  inset:0;
+  display:block;
+  width:100%;
+  height:100%;
+  min-width:0;
+  min-height:0;
+  max-width:100%;
+  max-height:100%;
+  object-fit:contain;
+  margin:auto;
+}
+.inspector { min-width:0; min-height:0; overflow:hidden; isolation:isolate; }
+.inspector-content { position:relative; z-index:1; min-width:0; }
+.inspector-content * { pointer-events:auto; }
+.inspector-content input, .inspector-content select, .inspector-content button { position:relative; z-index:2; }
+
+
+/* Veggix Vegas 0.5.1 - preview centering and time entry */
+.preview-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+.preview-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  margin: auto;
+  pointer-events: none;
+}
+.transport .time-entry {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #9ca4ae;
+  font-size: 10px;
+}
+#playhead-seconds {
+  width: 58px;
+  min-width: 0;
+  padding: 4px 5px;
+  color: #f0f2f5;
+  background: #171a1f;
+  border: 1px solid #454c56;
+  border-radius: 3px;
+  font-size: 11px;
+}
+
+/* Preview centering and stable timeline ruler */
+.preview-panel { min-width:0; width:100%; }
+.preview-stage {
+  width:100%;
+  min-width:0;
+  min-height:0;
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  overflow:hidden;
+  isolation:isolate;
+}
+#video-preview.active,
+#image-preview.active {
+  position:absolute;
+  inset:0;
+  display:block;
+  width:100%;
+  height:100%;
+  max-width:100%;
+  max-height:100%;
+  min-width:0;
+  min-height:0;
+  object-fit:contain;
+  object-position:center center;
+  margin:0;
+}
+.preview-placeholder {
+  position:absolute;
+  inset:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-direction:column;
+  text-align:center;
+  margin:0;
+  pointer-events:none;
+}
+#ruler { cursor:ew-resize; touch-action:none; }
+
+/* Veggix Vegas 0.5.2: centered preview and detailed timeline ruler */
+.preview-panel,.preview-stage{min-width:0;width:100%}
+.preview-stage{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0}
+#video-preview.active,#image-preview.active{
+ position:absolute;left:50%;top:50%;right:auto;bottom:auto;
+ transform:translate(-50%,-50%);
+ display:block;width:auto;height:auto;
+ max-width:100%;max-height:100%;
+ min-width:0;min-height:0;
+ object-fit:contain;object-position:center center;margin:0;
+}
+.preview-placeholder{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;margin:0;pointer-events:none}
+.veggix-ruler-tick{position:absolute;top:19px;height:7px;border-left:1px solid #424954;pointer-events:none}
+.veggix-ruler-tick.major{top:14px;height:12px;border-color:#77818e}
+.veggix-ruler-label{position:absolute;top:2px;transform:translateX(-50%);color:#aab3bf;font-size:9px;white-space:nowrap;pointer-events:none}
+
+
+/* VEGGIX VEGAS 0.5.2 - stable preview viewport */
+.center {
+  min-width: 0 !important;
+  width: 100% !important;
+  overflow: hidden !important;
+}
+.preview-panel {
+  min-width: 0 !important;
+  width: 100% !important;
+  overflow: hidden !important;
+}
+.preview-stage {
+  position: relative !important;
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  background: #090a0c !important;
+}
+.preview-stage > #video-preview.active,
+.preview-stage > #image-preview.active {
+  display: block !important;
+  position: absolute !important;
+  inset: 0 !important;
+  left: 0 !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  transform: none !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  margin: 0 !important;
+  object-fit: contain !important;
+  object-position: center center !important;
+}
+.preview-stage > .preview-placeholder {
+  position: absolute !important;
+  inset: 0 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* Frame counter below the preview transport. */
+.frame-counter {
+  height: 25px;
+  min-height: 25px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-top: 1px solid #363c45;
+  background: #191c21;
+  color: #d5a94f;
+  font: 10px monospace;
+  letter-spacing: .5px;
+}
+
+/* Crossfade outline only covers the actual overlap. */
+.clip.crossfade {
+  outline: none !important;
+  background-image: none !important;
+}
+.crossfade-zone {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  z-index: 4;
+  pointer-events: none;
+  box-sizing: border-box;
+  border: 2px dashed #ffd36a;
+  border-radius: 3px;
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(255, 190, 55, .28) 0,
+    rgba(255, 190, 55, .28) 5px,
+    rgba(255, 190, 55, .06) 5px,
+    rgba(255, 190, 55, .06) 10px
+  );
+  box-shadow: inset 0 0 8px rgba(255, 190, 55, .35);
+}
+
+
+/* VEGGIX VEGAS 0.5.2 - final preview centering fix */
+.preview-stage {
+  display: grid !important;
+  place-items: center !important;
+  position: relative !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+}
+
+.preview-stage > #video-preview.active,
+.preview-stage > #image-preview.active {
+  display: block !important;
+  position: relative !important;
+  inset: auto !important;
+  left: auto !important;
+  top: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+  width: auto !important;
+  height: auto !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  margin: auto !important;
+  object-fit: contain !important;
+  object-position: center center !important;
+}
+
+.preview-stage > #video-preview:not(.active),
+.preview-stage > #image-preview:not(.active) {
+  display: none !important;
+}
+
+.preview-stage > .preview-placeholder {
+  position: absolute !important;
+  inset: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  pointer-events: none !important;
+}
+
+/* Veggix Vegas 0.5.2 - unified preview layout */
+.preview-panel {
+  min-width: 0 !important;
+  width: 100% !important;
+  overflow: hidden !important;
+}
+
+.preview-stage {
+  position: relative !important;
+  display: grid !important;
+  place-items: center !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  background: #090a0c !important;
+}
+
+.preview-stage > #video-preview.active,
+.preview-stage > #image-preview.active {
+  position: absolute !important;
+  inset: 0 !important;
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  margin: 0 !important;
+  object-fit: contain !important;
+  object-position: center !important;
+  transform: none !important;
+}
+
+.preview-stage > #video-preview:not(.active),
+.preview-stage > #image-preview:not(.active) {
+  display: none !important;
+}
+
+.preview-stage > .preview-placeholder {
+  position: absolute !important;
+  inset: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  pointer-events: none !important;
+}
+
+/* 0.5.2 - isolate timeline zoom from preview monitor */
+
+.workspace {
+  grid-template-columns: 260px minmax(0, 1fr) 250px !important;
+  min-width: 0 !important;
+}
+
+.center {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: minmax(270px, 43%) minmax(250px, 1fr) !important;
+  gap: 7px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  overflow: hidden !important;
+}
+
+.preview-panel {
+  grid-row: 1 !important;
+  grid-column: 1 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  contain: layout paint !important;
+}
+
+.preview-stage {
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+}
+
+.timeline-panel {
+  grid-row: 2 !important;
+  grid-column: 1 !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  overflow: hidden !important;
+  contain: layout paint !important;
+}
+
+.timeline-scroll {
+  min-width: 0 !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  overflow: auto !important;
+  contain: layout paint !important;
+}
+
+.timeline-inner {
+  min-width: 100% !important;
+  max-width: none !important;
+}
+
+
+/* Veggix Vegas 0.5.2 - transition preview overlay */
+.preview-stage > #video-preview.active,
+.preview-stage > #image-preview.active {
+  z-index: 1 !important;
+}
+
+.preview-stage > #video-preview-b.active,
+.preview-stage > #image-preview-b.active {
+  display: block !important;
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  margin: 0 !important;
+  object-fit: contain !important;
+  object-position: center !important;
+  transform: none !important;
+  z-index: 2 !important;
+  pointer-events: none !important;
+}
+
+.preview-stage > #video-preview-b:not(.active),
+.preview-stage > #image-preview-b:not(.active) {
+  display: none !important;
+}
+
+.preview-stage > .preview-placeholder {
+  z-index: 3 !important;
+}
+
+
+/* Veggix Vegas 0.5.2 - Vignette preview overlay */
+#vignette-overlay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 4 !important;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 38%,
+    rgba(0, 0, 0, 0.88) 100%
+  );
+  transition: opacity 0.04s linear;
+}
+
+.transport button:hover{background:#343a43;color:#f4c04e}
+
+
+/* Black Color timeline clip */
+.clip.color{background:#292929;border-color:#777;color:#fff}

@@ -1,0 +1,16 @@
+node_modules/
+dist/
+squashfs-root/
+*.log
+.vscode/
+.idea/
+*.backup
+*.backup.*
+*.bak
+*.bak-*
+*.before-*
+*backup*.tar.gz
+.DS_Store
+*.backup-*
+*.backup-*
+preview-backup*/
