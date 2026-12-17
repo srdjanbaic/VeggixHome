@@ -166,7 +166,6 @@
   top: 0 !important;
   right: 0 !important;
   bottom: 0 !important;
-  transform: none !important;
   width: 100% !important;
   height: 100% !important;
   min-width: 0 !important;
@@ -247,7 +246,6 @@
   top: auto !important;
   right: auto !important;
   bottom: auto !important;
-  transform: none !important;
   width: auto !important;
   height: auto !important;
   min-width: 0 !important;
@@ -307,7 +305,6 @@
   margin: 0 !important;
   object-fit: contain !important;
   object-position: center !important;
-  transform: none !important;
 }
 
 .preview-stage > #video-preview:not(.active),
@@ -401,7 +398,6 @@
   margin: 0 !important;
   object-fit: contain !important;
   object-position: center !important;
-  transform: none !important;
   z-index: 2 !important;
   pointer-events: none !important;
 }
@@ -439,3 +435,296 @@
 
 /* Black Color timeline clip */
 .clip.color{background:#292929;border-color:#777;color:#fff}
+
+
+/* Veggix Vegas 0.6.0 - Text title preview */
+.veggix-title-overlay{
+ position:absolute;
+ left:50%;
+ top:50%;
+ transform:translate(-50%,-50%);
+ z-index:5;
+ pointer-events:none;
+ overflow:hidden;
+}
+
+.veggix-title-item{
+ position:absolute;
+ width:90%;
+ line-height:1.2;
+ white-space:pre-wrap;
+ overflow-wrap:anywhere;
+ pointer-events:none;
+}
+
+.clip.text{
+ background:#72518e;
+ border-color:#a47bc5;
+ color:#fff;
+}
+
+
+/* Veggix Vegas 0.6.0 - Timeline keyframe markers */
+.clip .keyframe-diamond {
+  position: absolute;
+  top: 37px;
+  width: 8px;
+  height: 8px;
+  transform: translateX(-50%) rotate(45deg);
+  border: 1px solid #fff2c2;
+  border-radius: 1px;
+  background: #ffd166;
+  z-index: 2;
+  pointer-events: auto;
+  cursor: pointer;
+  padding: 0;
+  z-index: 4;
+}
+
+.clip .kf-positionX,
+.clip .kf-positionY {
+  background: #ffd166;
+}
+
+.clip .kf-scaleX,
+.clip .kf-scaleY {
+  background: #65c8ff;
+}
+
+.clip .kf-opacity {
+  background: #8ee28e;
+}
+
+.clip .kf-volume {
+  background: #e58bff;
+}
+
+.clip .kf-brightness,
+.clip .kf-contrast,
+.clip .kf-saturation {
+  background: #ff966b;
+}
+
+
+/* VEGGIX VEGAS 0.6.0 - fixed 16:9 preview viewport */
+.preview-stage {
+  display: grid !important;
+  place-items: center !important;
+  position: relative !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  background: #090a0c !important;
+}
+
+.preview-frame {
+  position: relative !important;
+  flex: none !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  overflow: hidden !important;
+  background: #000 !important;
+  isolation: isolate !important;
+}
+
+.preview-frame > #video-preview.active,
+.preview-frame > #image-preview.active,
+.preview-frame > #video-preview-b.active,
+.preview-frame > #image-preview-b.active {
+  display: block !important;
+  position: absolute !important;
+  inset: 0 !important;
+  left: 0 !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  margin: 0 !important;
+  object-fit: contain !important;
+  object-position: center center !important;
+}
+
+.preview-frame > #video-preview.active,
+.preview-frame > #image-preview.active {
+  z-index: 1 !important;
+}
+
+.preview-frame > #video-preview-b.active,
+.preview-frame > #image-preview-b.active {
+  z-index: 2 !important;
+  pointer-events: none !important;
+}
+
+.preview-frame > #video-preview:not(.active),
+.preview-frame > #image-preview:not(.active),
+.preview-frame > #video-preview-b:not(.active),
+.preview-frame > #image-preview-b:not(.active) {
+  display: none !important;
+}
+
+.preview-frame > .preview-placeholder {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 3 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-direction: column !important;
+  text-align: center !important;
+  pointer-events: none !important;
+}
+
+.preview-frame > #vignette-overlay {
+  z-index: 4 !important;
+}
+
+.preview-frame > .veggix-title-overlay {
+  z-index: 5 !important;
+}
+
+
+/* VEGGIX MULTITRACK PREVIEW LAYERS */
+.preview-frame #preview-layers {
+ position:absolute !important;
+ inset:0 !important;
+ z-index:1 !important;
+ overflow:hidden !important;
+ pointer-events:none !important;
+}
+
+.preview-frame #preview-layers .multi-preview-layer {
+ position:absolute !important;
+ inset:0 !important;
+ display:block !important;
+ width:100% !important;
+ height:100% !important;
+ min-width:0 !important;
+ min-height:0 !important;
+ max-width:100% !important;
+ max-height:100% !important;
+ margin:0 !important;
+ object-fit:contain !important;
+ object-position:center center !important;
+ pointer-events:none !important;
+}
+
+.preview-frame.multi-preview-active > #video-preview,
+.preview-frame.multi-preview-active > #image-preview,
+.preview-frame.multi-preview-active > #video-preview-b,
+.preview-frame.multi-preview-active > #image-preview-b {
+ display:none !important;
+}
+
+.preview-frame.multi-preview-active #preview-layers {
+ display:block !important;
+}
+
+
+/* VEGGIX VEGAS 0.6.0 PROJECT SETTINGS */
+.project-settings-card{width:min(480px,92vw)}
+.project-custom-dimensions{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.project-custom-dimensions.hidden{display:none}
+.project-settings-summary,.render-project-info{
+ background:#191d23;
+ border:1px solid #414955;
+ border-radius:4px;
+ padding:11px;
+ color:#e5ad49;
+ font-size:12px;
+ text-align:center;
+ letter-spacing:.3px;
+ margin-top:12px;
+}
+.render-project-info{margin:12px 0 16px}
+.project-settings-card .modal-buttons{margin-top:20px}
+
+
+/* Non-blocking track deletion confirmation */
+.delete-track-card{
+ width:min(390px,92vw);
+}
+.delete-track-card .modal-note{
+ margin:18px 0 22px;
+}
+
+
+/* VEGGIX VEGAS 0.6.0 — RENDER PREVIEW */
+.preview-head-actions{
+ display:flex;
+ align-items:center;
+ gap:12px;
+ min-width:0;
+}
+.render-preview-btn{
+ background:#FFBE8A !important;
+ color:#49301F !important;
+ border:1px solid #e9a66e !important;
+ border-radius:4px !important;
+ padding:5px 10px !important;
+ font-size:10px !important;
+ font-weight:800 !important;
+ letter-spacing:.2px !important;
+ white-space:nowrap;
+ cursor:pointer;
+ transition:background .15s,opacity .15s;
+}
+.render-preview-btn:hover{
+ background:#ffd0aa !important;
+}
+.render-preview-btn:disabled{
+ opacity:.65;
+ cursor:wait;
+}
+.render-preview-btn[data-state="ready"]{
+ background:#f5c69f !important;
+}
+.render-preview-btn[data-state="outdated"]{
+ background:#e6a16f !important;
+}
+.preview-frame > #render-preview-video{
+ display:none !important;
+ position:absolute !important;
+ inset:0 !important;
+ width:100% !important;
+ height:100% !important;
+ max-width:100% !important;
+ max-height:100% !important;
+ object-fit:contain !important;
+ z-index:6 !important;
+ background:#000 !important;
+}
+.preview-frame.render-preview-active > #render-preview-video.active{
+ display:block !important;
+}
+.preview-frame.render-preview-active > #video-preview,
+.preview-frame.render-preview-active > #image-preview,
+.preview-frame.render-preview-active > #video-preview-b,
+.preview-frame.render-preview-active > #image-preview-b,
+.preview-frame.render-preview-active > .preview-placeholder,
+.preview-frame.render-preview-active > #vignette-overlay,
+.preview-frame.render-preview-active > .veggix-title-overlay,
+.preview-frame.render-preview-active #preview-layers{
+ display:none !important;
+}
+@media(max-width:700px){
+ .preview-head-actions{gap:5px}
+ .render-preview-btn{padding:4px 6px !important;font-size:9px !important}
+}
+
+/* Veggix Home brand logo */
+.brandmark{
+  display:block;
+  width:38px;
+  height:38px;
+  object-fit:contain;
+  flex:0 0 38px;
+  border-radius:7px;
+  background:transparent;
+}

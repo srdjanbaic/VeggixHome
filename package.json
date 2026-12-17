@@ -1,10 +1,10 @@
 {
   "name": "veggix-vegas",
-  "version": "0.5.2",
-  "description": "Veggix Vegas 0.5.2 - Advanced multi-track video editor",
+  "version": "0.6.0",
+  "description": "Veggix Home 0.6.0 - Advanced multi-track video editor",
   "main": "main.js",
   "author": {
-    "name": "Veggix Vegas",
+    "name": "Veggix Home",
     "email": "baic.srdjan24@gmail.com"
   },
   "license": "MIT",
@@ -20,7 +20,7 @@
   },
   "build": {
     "appId": "org.veggix.vegas",
-    "productName": "Veggix Vegas",
+    "productName": "Veggix Home",
     "directories": {
       "output": "dist"
     },
@@ -44,11 +44,11 @@
       ],
       "executableName": "veggix-vegas",
       "icon": "build/icons/png/512x512.png",
-      "maintainer": "Veggix Vegas Maintainer <baic.srdjan24@gmail.com>",
+      "maintainer": "Veggix Home Maintainer <baic.srdjan24@gmail.com>",
       "syncDesktopName": true
     },
     "artifactName": "${productName}-${version}-${arch}.${ext}"
   },
-  "homepage": "https://github.com/srdjanbaic/VeggixVegas",
-  "desktopName": "Veggix Vegas"
+  "homepage": "https://github.com/srdjanbaic/VeggixHome",
+  "desktopName": "Veggix Home"
 }

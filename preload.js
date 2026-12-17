@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('veggix', {
   openProject: () => ipcRenderer.invoke('project:open'),
   probeMedia: filePath => ipcRenderer.invoke('media:probe', filePath),
   renderProject: options => ipcRenderer.invoke('render:start', options),
+  renderPreview: options => ipcRenderer.invoke('render:preview', options),
+  onRenderPreviewProgress: callback => ipcRenderer.on('render:preview:progress', (_event, data) => callback(data)),
   chooseRenderPath: name => ipcRenderer.invoke('render:choose-path', name),
   cancelRender: () => ipcRenderer.invoke('render:cancel'),
   onRenderProgress: callback => ipcRenderer.on('render:progress', (_event, data) => callback(data))

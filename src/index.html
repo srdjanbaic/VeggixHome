@@ -1,24 +1,70 @@
 <!doctype html>
-<html lang="sr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Veggix Vegas</title><link rel="stylesheet" href="css/style.css"></head>
+<html lang="sr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Veggix Home</title><link rel="stylesheet" href="css/style.css"></head>
 <body>
-<header class="topbar"><div class="brand"><span class="brandmark">V</span><div><b>VEGGIX VEGAS</b><small>VIDEO EDITOR · 0.5.2</small></div></div>
+<header class="topbar"><div class="brand"><img class="brandmark" src="../build/icons/png/128x128.png" alt="Veggix Home"><div><b>VEGGIX HOME</b><small>VIDEO EDITOR · 0.6.0</small></div></div>
 <nav class="menus"><button data-action="new">File</button><button data-action="import">Edit / Import</button><button data-action="save">Save Project</button><button data-action="open">Open Project</button><button data-action="export">Render</button></nav>
 <div class="top-right"><span id="project-status">Untitled project</span><span class="status-dot"></span></div></header>
 <div class="toolbar"><button data-action="import" class="primary">＋ Import Media</button><button data-action="save">Save</button><button data-action="undo">↶ Undo</button><button data-action="redo">↷ Redo</button><span class="tool-sep"></span><button data-action="split">✂ Split at Playhead</button><button data-action="delete">⌫ Delete</button><button data-action="duplicate">▣ Duplicate</button><button data-action="ripple">Ripple Delete</button><button data-action="zoomout">−</button><button data-action="zoomin">＋</button><span class="hint">Shortcuts: Space play · S split · Delete remove · Ctrl+S save</span></div>
 <main class="workspace">
 <section class="panel media-panel"><div class="panel-head"><b>PROJECT MEDIA</b><div><button data-action="add-color" title="Add black color clip" style="font-size:11px">＋ Color</button><button data-action="import" title="Import media">＋</button></div></div><div class="media-tools"><input id="media-search" placeholder="Search media..."><select id="media-filter"><option value="all">All media</option><option value="video">Video</option><option value="audio">Audio</option><option value="image">Images</option><option value="color">Color</option></select></div><div id="media-list" class="media-list"><div class="empty">Import video, audio or images to begin.</div></div><div class="panel-foot"><span id="media-count">0 files</span><span>Drag media to timeline</span></div></section>
 <section class="center">
-<div class="preview-panel"><div class="panel-head"><b>VIDEO PREVIEW</b><span id="preview-time">00:00:00:00</span></div><div class="preview-stage" id="preview-stage"><div class="preview-placeholder"><div class="play-emblem">▶</div><b>VEGGIX VEGAS</b><span>Preview monitor</span></div><video id="video-preview" controls></video><img id="image-preview"><video id="video-preview-b" muted playsinline></video><img id="image-preview-b"><div id="vignette-overlay"></div></div><div class="transport"><button id="to-start" title="Go to project start">|◀</button><button id="prev-edit" title="Previous edit point">◀|</button><button id="play-btn" class="play">▶</button><button id="stop-btn">■</button><button id="next-edit" title="Next edit point">|▶</button><button id="to-end" title="Go to project end">▶|</button><label class="time-entry">SEC <input id="playhead-seconds" type="number" min="0" step="1" value="0"></label><span class="transport-spacer"></span><span id="play-state">READY</span></div><div id="frame-counter" class="frame-counter">FRAME 00000 / 00000 · 25 FPS</div></div>
-<div class="timeline-panel"><div class="timeline-head"><div><b>TIMELINE</b><span class="muted" id="duration-label">00:00</span></div><div class="timeline-actions"><button data-action="split">✂ Split</button><button data-action="delete">Delete</button><button data-action="zoomout">−</button><button data-action="zoomin">＋</button></div></div>
+<div class="preview-panel"><div class="panel-head"><b>VIDEO PREVIEW</b><div class="preview-head-actions"><button id="render-preview-btn" class="render-preview-btn" data-state="idle">Render Preview</button><span id="preview-time">00:00:00:00</span></div></div><div class="preview-stage" id="preview-stage"><div class="preview-frame" id="preview-frame"><div class="preview-placeholder"><div class="play-emblem">▶</div><b>VEGGIX HOME</b><span>Preview monitor</span></div><video id="video-preview"></video><img id="image-preview"><video id="video-preview-b" muted playsinline></video><img id="image-preview-b"><video id="render-preview-video" playsinline preload="auto"></video><div id="vignette-overlay"></div></div></div><div class="transport"><button id="to-start" title="Go to project start">|◀</button><button id="prev-edit" title="Previous edit point">◀|</button><button id="play-btn" class="play">▶</button><button id="stop-btn">■</button><button id="next-edit" title="Next edit point">|▶</button><button id="to-end" title="Go to project end">▶|</button><label class="time-entry">SEC <input id="playhead-seconds" type="number" min="0" step="1" value="0"></label><span class="transport-spacer"></span><span id="play-state">READY</span></div><div id="frame-counter" class="frame-counter">FRAME 00000 / 00000 · 25 FPS</div></div>
+<div class="timeline-panel"><div class="timeline-head"><div><b>TIMELINE</b><span class="muted" id="duration-label">00:00</span></div><div class="timeline-actions"><button data-action="add-video-track">＋ Video</button><button data-action="add-audio-track">＋ Audio</button><button data-action="add-text">＋ Text</button><button data-action="split">✂ Split</button><button data-action="delete">Delete</button><button data-action="zoomout">−</button><button data-action="zoomin">＋</button></div></div>
 <div class="timeline-scroll" id="timeline-scroll"><div class="timeline-inner" id="timeline-inner"><div class="ruler" id="ruler"><div class="ruler-label">TIME</div></div><div id="tracks"></div><div id="playhead" class="playhead"><div class="playhead-cap"></div></div></div></div>
 <div class="timeline-foot"><span id="cursor-time">00:00:00:00</span><span>Snap <b class="on">ON</b></span><span id="selection-label">No clip selected</span><span id="marker-count">0 markers</span></div></div>
 <div class="marker-strip" id="marker-strip"><span>MARKERS</span><div id="marker-list">No markers</div></div></section>
-<aside class="panel inspector"><div class="panel-head"><b>INSPECTOR</b><span class="muted">PROPERTIES</span></div><div id="inspector-content" class="inspector-content"><div class="empty">Select a clip to inspect its properties.</div></div><div class="panel-head"><b>PROJECT SETTINGS</b></div><div class="settings"><label>Frame rate<select id="fps"><option>24</option><option selected>25</option><option>30</option><option>50</option><option>60</option></select></label><label>Resolution<select id="resolution"><option>1920 × 1080</option><option>2560 × 1440</option><option>3840 × 2160</option><option>1280 × 720</option></select></label></div></aside>
+<aside class="panel inspector"><div class="panel-head"><b>INSPECTOR</b><span class="muted">PROPERTIES</span></div><div id="inspector-content" class="inspector-content"><div class="empty">Select a clip to inspect its properties.</div></div><div class="panel-head"><b>PROJECT SETTINGS</b></div><div class="settings"><label>Frame rate<select id="fps"><option>24</option><option selected>25</option><option>30</option><option>50</option><option>60</option></select></label><label>Resolution<select id="resolution"><option>1920 × 1080</option><option>2560 × 1440</option><option>3840 × 2160</option><option>1280 × 720</option><option>1080 × 1920</option><option>720 × 1280</option><option>1080 × 1080</option></select></label></div></aside>
 </main>
+<div id="project-settings-modal" class="modal hidden">
+ <div class="modal-card project-settings-card">
+  <div class="modal-title"><b>PROJECT SETTINGS</b></div>
+  <p class="modal-note">Podesi format projekta pre početka rada. Iste dimenzije i FPS koristiće se i prilikom renderovanja.</p>
+  <label>Orientation / Preset
+   <select id="project-preset">
+    <option value="1920x1080">Landscape · 1920 × 1080</option>
+    <option value="2560x1440">Landscape · 2560 × 1440</option>
+    <option value="3840x2160">Landscape · 3840 × 2160</option>
+    <option value="1280x720">Landscape · 1280 × 720</option>
+    <option value="1080x1920">Portrait · 1080 × 1920 (9:16)</option>
+    <option value="720x1280">Portrait · 720 × 1280 (9:16)</option>
+    <option value="1080x1080">Square · 1080 × 1080</option>
+    <option value="custom">Custom</option>
+   </select>
+  </label>
+  <div id="project-custom-dimensions" class="project-custom-dimensions hidden">
+   <label>Width (px)<input id="project-width" type="number" min="16" max="8192" step="2" value="1080"></label>
+   <label>Height (px)<input id="project-height" type="number" min="16" max="8192" step="2" value="1920"></label>
+  </div>
+  <label>Frame rate
+   <select id="project-fps">
+    <option value="24">24 FPS</option>
+    <option value="25" selected>25 FPS</option>
+    <option value="30">30 FPS</option>
+    <option value="50">50 FPS</option>
+    <option value="60">60 FPS</option>
+   </select>
+  </label>
+  <div id="project-settings-summary" class="project-settings-summary">1920 × 1080 · 25 FPS</div>
+  <div class="modal-buttons">
+   <button id="project-settings-cancel" class="secondary">Cancel</button>
+   <button id="project-settings-create" class="primary">Create Project</button>
+  </div>
+ </div>
+</div>
+<div id="delete-track-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="delete-track-title">
+ <div class="modal-card delete-track-card">
+  <div class="modal-title"><b id="delete-track-title">DELETE TRACK</b></div>
+  <p id="delete-track-message" class="modal-note">Delete this track and all its clips?</p>
+  <div class="modal-buttons">
+   <button id="delete-track-no" class="secondary">No</button>
+   <button id="delete-track-yes" class="primary">Yes</button>
+  </div>
+ </div>
+</div>
 <div id="render-modal" class="modal hidden"><div class="modal-card"><div class="modal-title"><b>RENDER / EXPORT</b><button id="render-close">×</button></div>
-<p class="modal-note">Izvoz video klipova redosledom na timeline-u. Audio klipovi se miksuju prema poziciji.</p>
+<p class="modal-note">Video clips are exported in timeline order. Audio clips are mixed according to their timeline positions.</p><div id="render-project-info" class="render-project-info">Project output: 1920 × 1080 · 25 FPS</div>
 <label>Format<select id="render-format"><option value="mp4">MP4 · H.264 / AAC</option><option value="mkv">MKV · H.264 / AAC</option><option value="webm">WebM · VP9 / Opus</option></select></label>
 <label>Output name<input id="render-name" value="Veggix-Export"></label>
 <div class="render-progress"><div id="render-progress-bar"></div></div><div id="render-status">Ready to render</div>
 <div class="modal-buttons"><button id="render-cancel" class="secondary">Cancel</button><button id="render-start" class="primary">Start Render</button></div></div></div>
-<footer><span>Veggix Vegas 0.5.2</span><span>FFmpeg / FFprobe integration</span><span id="footer-message">Ready</span></footer><script src="js/app.js"></script></body></html>
+<footer><span>Veggix Home 0.6.0</span><span>FFmpeg / FFprobe integration</span><span id="footer-message">Ready</span></footer><script src="js/app.js"></script></body></html>

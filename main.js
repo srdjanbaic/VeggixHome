@@ -1,7 +1,8 @@
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
+const os = require('os');
 
 let win;
 
@@ -151,7 +152,7 @@ ipcMain.handle('render:cancel', async () => {
   return true;
 });
 
-ipcMain.handle('render:start', async (event, options) => {
+async function executeRender(options, progressChannel = 'render:progress') {
   if (activeRender) {
     throw new Error('Render is already running.');
   }
@@ -162,15 +163,26 @@ ipcMain.handle('render:start', async (event, options) => {
     throw new Error('Nije izabrana lokacija za izvoz.');
   }
 
-  const fps = Math.max(1, Math.min(120, Number(options.fps) || 25));
+  const fps = Number(options.fps);
+  if (![24, 25, 30, 50, 60].includes(fps)) {
+    throw new Error('Neispravan FPS projekta. Dozvoljene vrednosti su 24, 25, 30, 50 i 60.');
+  }
 
-  const [requestedWidth, requestedHeight] =
-    String(options.resolution || '1920 × 1080')
-      .split(/[×x]/)
-      .map(value => parseInt(value.trim(), 10));
+  const resolutionMatch = String(options.resolution || '1920 × 1080')
+    .match(/^(\d+)\s*[×x]\s*(\d+)$/i);
 
-  const W = Number.isFinite(requestedWidth) ? requestedWidth : 1920;
-  const H = Number.isFinite(requestedHeight) ? requestedHeight : 1080;
+  if (!resolutionMatch) {
+    throw new Error('Neispravna rezolucija projekta.');
+  }
+
+  const W = Number(resolutionMatch[1]);
+  const H = Number(resolutionMatch[2]);
+
+  if (!Number.isInteger(W) || !Number.isInteger(H) ||
+      W < 16 || H < 16 || W > 8192 || H > 8192 ||
+      W % 2 !== 0 || H % 2 !== 0) {
+    throw new Error('Širina i visina moraju biti parni brojevi između 16 i 8192 piksela.');
+  }
 
   const allClips = Array.isArray(options.clips) ? options.clips : [];
 
@@ -287,6 +299,9 @@ ipcMain.handle('render:start', async (event, options) => {
     const contrast = Math.max(0, Math.min(3, Number(clip.contrast) || 1));
     const saturation = Math.max(0, Math.min(3, Number(clip.saturation) || 1));
     const blur = Math.max(0, Math.min(20, Number(clip.blur) || 0));
+    const sharpen = Math.max(0, Math.min(5, Number(clip.sharpen) || 0));
+    const glow = Math.max(0, Math.min(5, Number(clip.glow) || 0));
+    const glowRadius = Math.max(0, Math.min(30, Number(clip.glowRadius) || 0));
 
     if (brightness !== 0 || contrast !== 1 || saturation !== 1) {
       filters.push(
@@ -295,6 +310,9 @@ ipcMain.handle('render:start', async (event, options) => {
     }
 
     if (blur > 0) filters.push(`gblur=sigma=${blur}`);
+    if (sharpen > 0) {
+      filters.push(`unsharp=5:5:${sharpen.toFixed(2)}:5:5:0`);
+    }
     if (Number(clip.grayscale) > 0) filters.push('hue=s=0');
 
     if (Number(clip.sepia) > 0) {
@@ -330,7 +348,31 @@ ipcMain.handle('render:start', async (event, options) => {
     filters.push('format=yuv444p');
     filters.push(`fps=${fps}`);
 
-    graph.push(`[${input}:v]${filters.join(',')}[${label}]`);
+    if (glow > 0 && glowRadius > 0) {
+      const glowBase = `glowbase${i}`;
+      const glowBlur = `glowblur${i}`;
+      const glowLayer = `glowlayer${i}`;
+
+      graph.push(
+        `[${input}:v]${filters.join(',')},format=gbrp,split=2[${glowBase}][${glowBlur}]`
+      );
+
+      graph.push(
+        `[${glowBlur}]lutrgb=` +
+        `r='if(gte(val,122),min(255,(val-122)*2),0)':` +
+        `g='if(gte(val,122),min(255,(val-122)*2),0)':` +
+        `b='if(gte(val,122),min(255,(val-122)*2),0)',` +
+        `gblur=sigma=${glowRadius}[${glowLayer}]`
+      );
+
+      graph.push(
+        `[${glowBase}][${glowLayer}]` +
+        `blend=all_mode=screen:all_opacity=${(glow / 5).toFixed(3)},` +
+        `format=yuv444p[${label}]`
+      );
+    } else {
+      graph.push(`[${input}:v]${filters.join(',')}[${label}]`);
+    }
 
     return {
       ...clip,
@@ -427,6 +469,139 @@ ipcMain.handle('render:start', async (event, options) => {
 
     currentVideo = composite;
   });
+
+  // TEXT TITLE OVERLAYS — render iznad svih video-traka.
+  const titleClips = allClips
+    .filter(clip =>
+      clip.type === 'text' &&
+      String(clip.text ?? '').length > 0 &&
+      Number(clip.duration) > 0
+    )
+    .map(clip => ({
+      ...clip,
+      start: Math.max(0, Number(clip.start) || 0),
+      duration: Math.max(0.05, Number(clip.duration) || 0.05)
+    }))
+    .sort((a, b) =>
+      (Number(a.trackId) || 0) - (Number(b.trackId) || 0) ||
+      a.start - b.start
+    );
+
+  let titleTempDir = null;
+
+  if (titleClips.length) {
+    titleTempDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'veggix-titles-')
+    );
+
+    const escapeFilterPath = value =>
+      String(value).replace(/\\/g, '\\\\').replace(/:/g, '\\:').replace(/'/g, "\\'");
+
+    const safeColor = (value, fallback) =>
+      /^#[0-9a-f]{6}$/i.test(String(value || ''))
+        ? String(value).slice(1)
+        : fallback;
+
+    titleClips.forEach((clip, i) => {
+      const textFile = path.join(titleTempDir, `title-${i}.txt`);
+      fs.writeFileSync(textFile, String(clip.text ?? ''), 'utf8');
+
+      const family = String(clip.fontFamily || 'DejaVu Sans')
+        .replace(/[\r\n]/g, ' ')
+        .slice(0, 100);
+
+      let fontFile = '';
+
+      try {
+        fontFile = execFileSync(
+          'fc-match',
+          ['-f', '%{file}', `${family}:style=${clip.bold ? 'Bold' : 'Regular'}`],
+          { encoding: 'utf8', timeout: 3000 }
+        ).trim();
+      } catch {}
+
+      if (!fontFile || !fs.existsSync(fontFile)) {
+        fontFile = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf';
+      }
+
+      const fontSize = Math.max(8, Math.min(500, Number(clip.fontSize) || 64));
+      const xPercent = Math.max(0, Math.min(100, Number(clip.textX ?? 50)));
+      const yPercent = Math.max(0, Math.min(100, Number(clip.textY ?? 50)));
+      const align = ['left', 'center', 'right'].includes(clip.textAlign)
+        ? clip.textAlign
+        : 'center';
+
+      const x = align === 'left'
+        ? `w*${xPercent}/100`
+        : align === 'right'
+          ? `w*${xPercent}/100-text_w`
+          : `w*${xPercent}/100-text_w/2`;
+
+      const y = `h*${yPercent}/100-text_h/2`;
+
+      const fadeIn = Math.min(
+        clip.duration,
+        Math.max(0, Number(clip.fadeIn) || 0)
+      );
+
+      const fadeOut = Math.min(
+        clip.duration,
+        Math.max(0, Number(clip.fadeOut) || 0)
+      );
+
+      const end = clip.start + clip.duration;
+      let alpha = '1';
+
+      if (fadeIn > 0 && fadeOut > 0) {
+        alpha =
+          `min(1,max(0,min((t-${clip.start})/${fadeIn},(${end}-t)/${fadeOut})))`;
+      } else if (fadeIn > 0) {
+        alpha = `min(1,max(0,(t-${clip.start})/${fadeIn}))`;
+      } else if (fadeOut > 0) {
+        alpha = `min(1,max(0,(${end}-t)/${fadeOut}))`;
+      }
+
+      // FFmpeg expression commas moraju biti escape-ovane.
+      alpha = alpha.replace(/,/g, '\\,');
+
+      const options = [
+        `fontfile='${escapeFilterPath(fontFile)}'`,
+        `textfile='${escapeFilterPath(textFile)}'`,
+        `fontsize=${fontSize}`,
+        `fontcolor=0x${safeColor(clip.fontColor, 'ffffff')}`,
+        `x=${x}`,
+        `y=${y}`,
+        `alpha='${alpha}'`,
+        `enable='between(t,${clip.start},${end})'`,
+        `borderw=${Math.max(0, Math.min(20, Number(clip.outlineWidth) || 0))}`,
+        `bordercolor=0x${safeColor(clip.outlineColor, '000000')}`
+      ];
+
+      if (clip.shadow) {
+        options.push(
+          'shadowx=2',
+          'shadowy=2',
+          'shadowcolor=black@0.9'
+        );
+      }
+
+      if (clip.background) {
+        options.push(
+          'box=1',
+          `boxcolor=0x${safeColor(clip.backgroundColor, '000000')}@1`,
+          `boxborderw=${Math.round(fontSize * 0.18)}|${Math.round(fontSize * 0.3)}`
+        );
+      }
+
+      const output = `titleOverlay${i}`;
+
+      graph.push(
+        `[${currentVideo}]drawtext=${options.join(':')}[${output}]`
+      );
+
+      currentVideo = output;
+    });
+  }
 
   graph.push(`[${currentVideo}]format=yuv420p[vout]`);
 
@@ -578,6 +753,13 @@ ipcMain.handle('render:start', async (event, options) => {
     graph.join(';\\n') + '\\n\\nARGS:\\n' + JSON.stringify(args, null, 2)
   );
 
+  const cleanupTitleFiles = () => {
+    if (titleTempDir) {
+      try { fs.rmSync(titleTempDir, { recursive: true, force: true }); } catch {}
+      titleTempDir = null;
+    }
+  };
+
   return await new Promise((resolve, reject) => {
     const process = spawn('ffmpeg', args);
     activeRender = process;
@@ -591,7 +773,7 @@ ipcMain.handle('render:start', async (event, options) => {
       const matches = errorOutput.match(/time=(\d{2}:\d{2}:\d{2}\.\d+)/g);
 
       if (matches && win && !win.isDestroyed()) {
-        win.webContents.send('render:progress', {
+        win.webContents.send(progressChannel, {
           time: matches[matches.length - 1]
         });
       }
@@ -603,6 +785,7 @@ ipcMain.handle('render:start', async (event, options) => {
 
     process.on('error', error => {
       activeRender = null;
+      cleanupTitleFiles();
       reject(new Error(
         `FFmpeg nije moguće pokrenuti: ${error.message}. ` +
         'Proveri instalaciju komandom: sudo apt install ffmpeg'
@@ -611,6 +794,7 @@ ipcMain.handle('render:start', async (event, options) => {
 
     process.on('close', code => {
       activeRender = null;
+      cleanupTitleFiles();
 
       if (code === 0) {
         resolve({ success: true, outputPath });
@@ -622,7 +806,42 @@ ipcMain.handle('render:start', async (event, options) => {
       }
     });
   });
+}
+
+ipcMain.handle('render:start', async (_event, options) => {
+  return executeRender(options, 'render:progress');
 });
+
+const previewRenderFiles = new Set();
+
+ipcMain.handle('render:preview', async (_event, options) => {
+  const outputPath = path.join(
+    app.getPath('temp'),
+    `veggix-preview-${process.pid}-${Date.now()}.mp4`
+  );
+
+  const result = await executeRender(
+    { ...options, outputPath },
+    'render:preview:progress'
+  );
+
+  previewRenderFiles.add(outputPath);
+
+  return {
+    ...result,
+    url: require('url').pathToFileURL(outputPath).href
+  };
+});
+
+app.on('before-quit', () => {
+  for (const file of previewRenderFiles) {
+    try {
+      fs.rmSync(file, { force: true });
+    } catch {}
+  }
+  previewRenderFiles.clear();
+});
+
 
 ipcMain.handle('render:choose-path', async (_e, suggestedName) => {
   const extension = path.extname(String(suggestedName)).toLowerCase();
