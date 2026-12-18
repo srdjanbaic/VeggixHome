@@ -1,6 +1,6 @@
-# Veggix Home 0.7.0
+# Veggix Home 0.8.0
 
-**Performance & Stability Edition**
+**Quality & Editing Improvements Edition**
 
 Veggix Home is a multi-track desktop video editor built with Electron, JavaScript, MLT and FFmpeg.
 
@@ -16,22 +16,28 @@ Designed for Linux, it provides a timeline-based editing workflow for video, aud
 - Timeline markers.
 - Project save and open.
 - Autosave and session recovery.
+- Improved magnetic snapping with snap locking.
 
 ### Preview and playback
 - Timeline-based preview playback.
 - Multiple simultaneous video layers.
 - Synchronized timeline playback.
+- Frame-by-frame navigation with synchronized frame counter.
 - Render Preview.
 - Independent preview volume and mute controls.
 - Automatic preview invalidation after timeline edits.
 - Timeline playhead auto-scroll during playback.
 
+### Audio
+- Audio waveform visualization in the timeline.
+- Audio mixing from dedicated audio tracks and video clips.
+- Independent preview volume control.
+
 ### Video effects
 - Brightness, contrast and saturation.
-- Blur and sharpen.
+- Sharpen.
 - Grayscale and sepia.
 - Vignette.
-- Glow through the FFmpeg rendering pipeline.
 - Opacity and supported keyframe controls.
 - Video fades and transitions.
 - Text overlays.
@@ -42,12 +48,12 @@ Designed for Linux, it provides a timeline-based editing workflow for video, aud
 - Frame-rate settings.
 - Render resolution based on project settings.
 - MP4, MKV and WebM output.
-- Audio mixing from dedicated audio tracks and video clips.
+- Balanced and High rendering quality profiles.
 - H.264 hardware encoding through VAAPI when supported.
 
 ## Rendering engines
 
-Veggix Home 0.7.0 provides two rendering options.
+Veggix Home 0.8.0 provides two rendering options.
 
 ### MLT — Recommended
 
@@ -56,9 +62,10 @@ MLT is the default renderer for MP4 / H.264 VAAPI exports.
 - H.264 hardware encoding through VAAPI.
 - AAC audio when the project contains audio.
 - CPU-based video filters and multi-track compositing.
+- Balanced and High quality encoding profiles.
 - Requires MLT (`melt`) and a working VAAPI render device.
 
-MLT does not currently support every Veggix Home effect or editing feature.
+MLT does not currently support every Veggix Home editing feature.
 
 If the project contains an unsupported feature, the application stops the MLT export and directs the user to the FFmpeg renderer. This prevents unsupported effects or project behavior from being silently omitted.
 
@@ -67,8 +74,7 @@ If the project contains an unsupported feature, the application stops the MLT ex
 FFmpeg remains available as an alternative rendering engine.
 
 Use FFmpeg when:
-- Your project contains effects not supported by the MLT renderer.
-- You need Glow.
+- Your project contains features not supported by the MLT renderer.
 - You want to export to MKV or WebM.
 - MLT or VAAPI is unavailable on your system.
 
@@ -76,7 +82,6 @@ Render Preview continues to use FFmpeg.
 
 ### Current MLT limitations
 
-- Glow is not yet implemented in the MLT renderer.
 - Text shadow is not supported by the current MLT text mapping.
 - Text outline is limited to 3 px in the current MLT mapping.
 - Some effect strengths may look different between rendering engines.
@@ -87,99 +92,148 @@ The MLT renderer uses CPU-based filters and compositing. VAAPI hardware encoding
 ## Platform
 
 - Debian 13 and compatible Linux distributions.
-- x86_64 (AMD64).
-- Node.js 22+ and npm (development only).
-- FFmpeg and FFprobe.
-- MLT (`melt`) for MLT rendering.
-- A compatible VAAPI device and driver for hardware encoding.
+- 64-bit x86 systems.
+- MATE and other Linux desktop environments.
 
 ## Installation
 
-Download the latest 0.7.0 packages from:
+Download the latest release:
 
-**[Veggix Home 0.7.0 — GitHub Release](https://github.com/srdjanbaic/VeggixHome/releases/tag/v0.7.0)**
+https://github.com/srdjanbaic/VeggixHome/releases/tag/v0.8.0
 
 ### Debian package
 
-Download `Veggix Home-0.7.0-amd64.deb` and install it:
+Install the `.deb` package:
 
-    sudo apt install ./Veggix\ Home-0.7.0-amd64.deb
+```bash
+sudo apt install "./Veggix Home-0.8.0-amd64.deb"
+```
 
 ### AppImage
 
-Download `Veggix Home-0.7.0-x86_64.AppImage`, then run:
+Make the AppImage executable and launch it:
 
-    chmod +x "Veggix Home-0.7.0-x86_64.AppImage"
-    ./"Veggix Home-0.7.0-x86_64.AppImage"
+```bash
+chmod +x "Veggix Home-0.8.0-x86_64.AppImage"
+./"Veggix Home-0.8.0-x86_64.AppImage"
+```
 
-On Debian, AppImage may require FUSE compatibility:
+If AppImage reports a missing FUSE library on Debian, install:
 
-    sudo apt install libfuse2t64
+```bash
+sudo apt install libfuse2t64
+```
 
-### Rendering dependencies
+## Rendering dependencies
 
-For MLT rendering, install FFmpeg and MLT:
+For MLT rendering, install the MLT tools and required multimedia components available for your distribution.
 
-    sudo apt install ffmpeg melt
+The `melt` executable must be available in the system PATH.
 
-MLT hardware encoding additionally requires a compatible VAAPI device and working driver.
+VAAPI hardware encoding requires compatible graphics hardware, drivers and a working render device.
 
-## Verify downloaded files
-
-The GitHub release includes `SHA256SUMS-0.7.0.txt`.
-
-This file contains SHA-256 checksums for the Debian package and AppImage. It allows you to verify that downloaded files match the original release files.
-
-Place the two downloaded packages and the checksum file in the same directory, then run:
-
-    sha256sum -c SHA256SUMS-0.7.0.txt
-
-Both package checks should report `OK` if the files match.
+FFmpeg is used by Render Preview and the alternative export renderer.
 
 ## Development
 
+### Requirements
+
+- Node.js 22.12.0 or newer.
+- npm.
+- Git.
+- Electron dependencies required by the Linux desktop environment.
+- FFmpeg.
+- MLT (`melt`) for MLT rendering and related tests.
+
+### Run from source
+
 Clone the repository:
 
-    git clone https://github.com/srdjanbaic/VeggixHome.git
-    cd VeggixHome
+```bash
+git clone https://github.com/srdjanbaic/VeggixHome.git
+cd VeggixHome
+```
 
-Install system dependencies:
+Install dependencies:
 
-    sudo apt install ffmpeg melt
-
-Install Node.js dependencies:
-
-    npm install
+```bash
+npm install
+```
 
 Start the application:
 
-    npm start
+```bash
+npm start
+```
 
 ## Build Linux packages
 
-Build both Debian and AppImage packages:
+Build both supported Linux package formats:
 
-    npm run dist:linux
+```bash
+npm run dist:linux
+```
 
-Or build separately:
+Build only the Debian package:
 
-    npm run dist:deb
-    npm run dist:appimage
+```bash
+npm run dist:deb
+```
 
-Packages are generated in the `dist` directory.
+Build only the AppImage:
+
+```bash
+npm run dist:appimage
+```
+
+Build artifacts are written to the `dist/` directory.
 
 ## Tests
 
-Run the MLT adapter verification suite:
+Run the automated tests:
 
-    bash scripts/test-mlt-adapter.sh
+```bash
+node tests/mlt-encoding.test.js
+node tests/frame-navigation.test.js
+node tests/audio-waveform.test.js
+node tests/mlt-adapter.test.js
+```
 
-The test suite checks JavaScript syntax, adapter behavior, generated MLT XML, filter availability and, when the required hardware and software are available, a short VAAPI rendering test.
+Run the MLT adapter integration test:
 
-## Project files
+```bash
+bash scripts/test-mlt-adapter.sh
+```
 
-Project files reference media using file paths. Keep the original video, audio and image files accessible when reopening projects.
+Check JavaScript syntax:
+
+```bash
+node --check main.js
+node --check preload.js
+node --check src/js/app.js
+node --check src/engine/mlt-adapter.js
+```
+
+## Project structure
+
+- `main.js` — Electron main process and application backend.
+- `preload.js` — Secure bridge between the application and Electron.
+- `src/index.html` — Application interface.
+- `src/css/` — Application styles.
+- `src/js/` — User interface and editing logic.
+- `src/engine/` — Rendering, encoding and audio processing modules.
+- `tests/` — Automated tests.
+- `scripts/` — Development and integration test scripts.
+- `build/` — Application build resources and icons.
+
+## Checksums
+
+SHA256 checksums for the 0.8.0 release packages are provided in:
+
+`SHA256SUMS-0.8.0.txt`
+
+Verify downloaded files against these checksums before installation.
 
 ## License
 
-MIT
+ISC

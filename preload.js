@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('veggix', {
   saveProject: data => ipcRenderer.invoke('project:save', data),
   openProject: () => ipcRenderer.invoke('project:open'),
   probeMedia: filePath => ipcRenderer.invoke('media:probe', filePath),
+  getAudioWaveform: filePath => ipcRenderer.invoke('media:waveform', filePath),
   renderProject: options => ipcRenderer.invoke('render:start', options),
   renderPreview: options => ipcRenderer.invoke('render:preview', options),
   onRenderPreviewProgress: callback => ipcRenderer.on('render:preview:progress', (_event, data) => callback(data)),

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="sr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Veggix Home</title><link rel="stylesheet" href="css/style.css"></head>
 <body>
-<header class="topbar"><div class="brand"><img class="brandmark" src="../build/icons/png/128x128.png" alt="Veggix Home"><div><b>VEGGIX HOME</b><small>VIDEO EDITOR · 0.6.0</small></div></div>
+<header class="topbar"><div class="brand"><img class="brandmark" src="../build/icons/png/128x128.png" alt="Veggix Home"><div><b>VEGGIX HOME</b><small>VIDEO EDITOR · 0.8.0</small></div></div>
 <nav class="menus"><button data-action="new">File</button><button data-action="import">Edit / Import</button><button data-action="save">Save Project</button><button data-action="open">Open Project</button><button data-action="export">Render</button></nav>
 <div class="top-right"><span id="project-status">Untitled project</span><span class="status-dot"></span></div></header>
 <div class="toolbar"><button data-action="import" class="primary">＋ Import Media</button><button data-action="save">Save</button><button data-action="undo">↶ Undo</button><button data-action="redo">↷ Redo</button><span class="tool-sep"></span><button data-action="split">✂ Split at Playhead</button><button data-action="delete">⌫ Delete</button><button data-action="duplicate">▣ Duplicate</button><button data-action="ripple">Ripple Delete</button><button data-action="zoomout">−</button><button data-action="zoomin">＋</button><span class="hint">Shortcuts: Space play · S split · Delete remove · Ctrl+S save</span></div>
@@ -18,7 +18,7 @@
 <div id="project-settings-modal" class="modal hidden">
  <div class="modal-card project-settings-card">
   <div class="modal-title"><b>PROJECT SETTINGS</b></div>
-  <p class="modal-note">Podesi format projekta pre početka rada. Iste dimenzije i FPS koristiće se i prilikom renderovanja.</p>
+  <p class="modal-note">Set the project format before you start working. The same resolution and frame rate will be used when rendering.</p>
   <label>Orientation / Preset
    <select id="project-preset">
     <option value="1920x1080">Landscape · 1920 × 1080</option>
@@ -62,8 +62,13 @@
  </div>
 </div>
 <div id="render-modal" class="modal hidden"><div class="modal-card"><div class="modal-title"><b>RENDER / EXPORT</b><button id="render-close">×</button></div>
-<p class="modal-note">Video clips are exported in timeline order. Audio clips are mixed according to their timeline positions. MLT is the default renderer; unsupported project features stop the MLT export safely. FFmpeg remains available as an alternative.</p><div id="render-project-info" class="render-project-info">Project output: 1920 × 1080 · 25 FPS</div>
-<label>Render engine<select id="render-engine"><option value="mlt" selected>MLT · Recommended (MP4 / H.264 VAAPI)</option><option value="ffmpeg">FFmpeg · Alternative</option></select></label>
+<p class="modal-note">Video clips are exported in timeline order. Audio clips are mixed according to their timeline positions. MLT is the default renderer. Unsupported project features will safely stop MLT export. FFmpeg is available as an alternative.</p><div id="render-project-info" class="render-project-info">Project output: 1920 × 1080 · 25 FPS</div>
+<label>Render engine<select id="render-engine"><option value="mlt" selected>MLT · MP4 / H.264</option><option value="ffmpeg">FFmpeg · Alternative</option></select></label>
+<label id="render-quality-label">MLT quality<select id="render-quality">
+<option value="balanced" selected>Balanced · Recommended (x264 CRF 20)</option>
+<option value="high">High Quality (x264 CRF 18)</option>
+<option value="hardware">Hardware Accelerated (VAAPI CQP 23)</option>
+</select></label>
 <label>Format<select id="render-format"><option value="mp4">MP4 · H.264 / AAC</option><option value="mkv">MKV · H.264 / AAC</option><option value="webm">WebM · VP9 / Opus</option></select></label>
 <label>Output name<input id="render-name" value="Veggix-Export"></label>
 <div class="render-progress"><div id="render-progress-bar"></div></div><div id="render-status">Ready to render</div>
