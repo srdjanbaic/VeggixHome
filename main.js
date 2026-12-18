@@ -144,6 +144,127 @@ ipcMain.handle('media:probe', async (_e, filePath) => {
 
 let activeRender = null;
 
+/**
+ * MLT is the default renderer for MP4 / H.264 VAAPI exports.
+ * FFmpeg remains available as an alternative for MKV, WebM and projects
+ * containing features that are not yet supported by the MLT adapter.
+ */
+async function executeMltRender(options, progressChannel = 'render:progress') {
+  if (activeRender) throw new Error('Render is already running.');
+
+  const outputPath = options.outputPath;
+  if (!outputPath) throw new Error('Nije izabrana lokacija za izvoz.');
+  if (path.extname(outputPath).toLowerCase() !== '.mp4') {
+    throw new Error('MLT test renderer trenutno podržava samo MP4. Izaberi FFmpeg za MKV ili WebM.');
+  }
+  if (!Array.isArray(options.clips) || !options.clips.length) {
+    throw new Error('Timeline je prazan.');
+  }
+  if (!Array.isArray(options.tracks)) {
+    throw new Error('Nedostaju podaci o trakama projekta. Sačuvaj projekat i pokušaj ponovo.');
+  }
+  if (!fs.existsSync('/dev/dri/renderD128')) {
+    throw new Error('MLT VAAPI uređaj nije pronađen (/dev/dri/renderD128). Izaberi FFmpeg renderer.');
+  }
+  try {
+    execFileSync('melt', ['-version'], { stdio: 'ignore' });
+  } catch {
+    throw new Error('MLT (melt) nije instaliran. Instaliraj paket melt ili izaberi FFmpeg renderer.');
+  }
+
+  const { normalizeProject, generateMltXml } = require('./src/engine/mlt-adapter');
+  const projectOptions = {
+    projectName: options.projectName || 'Veggix Home',
+    clips: options.clips,
+    tracks: options.tracks,
+    fps: options.fps,
+    resolution: options.resolution
+  };
+  const normalized = normalizeProject(projectOptions);
+  if (!normalized.clips.some(clip => clip.kind === 'video')) {
+    throw new Error('MLT izvoz zahteva najmanje jedan video, image ili color klip.');
+  }
+  if (normalized.warnings.length) {
+    throw new Error(
+      'MLT nije pokrenut jer projekat sadrži funkcije koje još nisu potpuno podržane:\n• ' +
+      normalized.warnings.join('\n• ') +
+      '\n\nIzaberi FFmpeg renderer da bi sačuvao postojeće ponašanje efekata.'
+    );
+  }
+
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'veggix-mlt-'));
+  const xmlPath = path.join(tempDir, 'project.mlt');
+  fs.writeFileSync(xmlPath, generateMltXml(projectOptions), 'utf8');
+  try { fs.rmSync(outputPath, { force: true }); } catch {}
+
+  const args = [
+    xmlPath,
+    '-consumer', `avformat:${outputPath}`,
+    'vcodec=h264_vaapi',
+    'vaapi_device=/dev/dri/renderD128',
+    'pix_fmt=vaapi',
+    'qp=23',
+    'real_time=-1'
+  ];
+  if (normalized.clips.some(clip => clip.kind === 'audio')) {
+    args.splice(args.length - 1, 0, 'acodec=aac', 'ab=192k');
+  }
+
+  return await new Promise((resolve, reject) => {
+    const child = spawn('melt', args);
+    activeRender = child;
+    let log = '';
+    let settled = false;
+    const cleanup = () => {
+      if (activeRender === child) activeRender = null;
+      try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch {}
+    };
+    const report = chunk => {
+      log = (log + chunk.toString()).slice(-12000);
+      const matches = [...log.matchAll(/Current Position:\s*(\d+)/g)];
+      if (!matches.length || !win || win.isDestroyed()) return;
+      const frame = Number(matches[matches.length - 1][1]);
+      const seconds = frame / normalized.fps;
+      const hh = String(Math.floor(seconds / 3600)).padStart(2, '0');
+      const mm = String(Math.floor(seconds % 3600 / 60)).padStart(2, '0');
+      const ss = (seconds % 60).toFixed(2).padStart(5, '0');
+      win.webContents.send(progressChannel, {
+        time: `${hh}:${mm}:${ss}`,
+        percent: Math.min(99, Math.round((frame / Math.max(1, normalized.totalFrames)) * 100))
+      });
+    };
+    child.stdout.on('data', report);
+    child.stderr.on('data', report);
+    child.on('error', error => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error(`MLT nije moguće pokrenuti: ${error.message}`));
+    });
+    child.on('close', code => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (code === 0 && fs.existsSync(outputPath)) {
+        try {
+          const codec = execFileSync('ffprobe', [
+            '-v', 'error', '-select_streams', 'v:0',
+            '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', outputPath
+          ], { encoding: 'utf8' }).trim();
+          if (codec !== 'h264' || fs.statSync(outputPath).size === 0) {
+            throw new Error(`Neočekivan izlazni video kodek: ${codec || 'nepoznat'}.`);
+          }
+          resolve({ success: true, outputPath, renderer: 'mlt', warnings: [] });
+        } catch (error) {
+          reject(new Error(`MLT je završio, ali MP4 provera nije prošla: ${error.message}`));
+        }
+      } else {
+        reject(new Error(log.slice(-3000) || `MLT je završio sa kodom ${code}.`));
+      }
+    });
+  });
+}
+
 ipcMain.handle('render:cancel', async () => {
   if (!activeRender) return false;
 
@@ -809,6 +930,9 @@ async function executeRender(options, progressChannel = 'render:progress') {
 }
 
 ipcMain.handle('render:start', async (_event, options) => {
+  if (options && options.renderer === 'mlt') {
+    return executeMltRender(options, 'render:progress');
+  }
   return executeRender(options, 'render:progress');
 });
 

@@ -728,3 +728,24 @@
   border-radius:7px;
   background:transparent;
 }
+
+
+/* VEGGIX HOME — independent timeline Preview Volume */
+.preview-volume-control{
+ display:flex;align-items:center;gap:6px;margin-left:8px;flex:0 0 auto;
+}
+.preview-volume-control button{
+ width:27px;min-width:27px;height:25px;padding:0;font-size:13px;line-height:1;
+}
+.preview-volume-control input[type="range"]{
+ width:82px;height:16px;margin:0;accent-color:var(--accent,#e5ad49);cursor:pointer;
+}
+.preview-volume-control span{
+ min-width:34px;color:var(--muted,#9ba3ad);font-size:10px;
+ font-variant-numeric:tabular-nums;text-align:right;
+}
+@media(max-width:700px){
+ .preview-volume-control{gap:3px;margin-left:3px}
+ .preview-volume-control input[type="range"]{width:55px}
+ .preview-volume-control span{min-width:29px;font-size:9px}
+}
