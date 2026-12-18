@@ -29,7 +29,7 @@ const fixture = {
       id: 'v1', type: 'color', trackId: 0, mediaPath: 'color:black:test',
       color: 'blue', start: 0, duration: 4, sourceIn: 0,
       brightness: 0.15, contrast: 1.2, saturation: 1.3,
-      blur: 2, sharpen: 1.5, glow: 2, glowRadius: 8,
+      sharpen: 1.5,
       vignette: 30, grayscale: false, sepia: true,
       fadeIn: 0.5, fadeOut: 0.5, volume: 0.8,
       keyframes: [
@@ -78,7 +78,6 @@ assert.equal(normalized.tracks[0].lanes.length, 2);
 assert.equal(normalized.clips[0].transitionOutFrames, 25);
 assert.equal(normalized.clips[1].transitionInFrames, 25);
 assert.ok(normalized.warnings.some(w => w.includes('senka teksta')));
-assert.ok(normalized.warnings.some(w => w.includes('Glow nije mapiran')));
 
 const video = normalized.clips.find(c => c.id === 'v1');
 const audio = normalized.clips.find(c => c.id === 'a1');
@@ -101,9 +100,7 @@ assert.ok(xml.includes('hide="video"'));
 assert.ok(xml.includes('hide="audio"'));
 assert.ok(xml.includes('<property name="mlt_service">qtext</property>'));
 assert.ok(xml.includes('<property name="mlt_service">avfilter.eq</property>'));
-assert.ok(xml.includes('<property name="mlt_service">avfilter.gblur</property>'));
 assert.ok(xml.includes('<property name="mlt_service">avfilter.unsharp</property>'));
-assert.ok(!xml.includes('movit.glow'), 'Glow is explicitly deferred to the FFmpeg renderer');
 assert.ok(xml.includes('<property name="mlt_service">avfilter.vignette</property>'));
 assert.ok(!xml.includes('movit.'), 'the MLT tractor must not contain GLSL/Movit filters');
 assert.ok(xml.includes('<property name="mlt_service">affine</property>'));
@@ -112,7 +109,6 @@ assert.ok(xml.includes('<property name="mlt_service">sepia</property>'));
 assert.ok(xml.includes('<property name="av.saturation">0</property>'), 'grayscale should force saturation to zero');
 assert.ok(xml.includes('<property name="bgcolour">#202020</property>'), 'title background color should be preserved');
 assert.ok(xml.includes('<property name="transition.rect">'));
-assert.ok(xml.includes('<property name="av.sigma">'));
 assert.ok(xml.includes('<property name="av.luma_amount">'));
 assert.ok(xml.includes('<property name="av.angle">'));
 assert.ok(xml.includes('<property name="level">'));
@@ -144,5 +140,5 @@ assert.throws(() => normalizeProject({
   clips: [{ id: 'bad', type: 'video', trackId: 0, start: 0, duration: 1 }]
 }), /mediaPath/);
 
-console.log('PASS: MLT mapping for video/audio/text, clip fades, audio gain, color effects, CPU blur, sharpen, vignette, affine transforms, keyframes and crossfade lanes.');
+console.log('PASS: MLT mapping for video/audio/text, clip fades, audio gain, color effects, sharpen, vignette, affine transforms, keyframes and crossfade lanes.');
 console.log(`INFO: ${normalized.warnings.length} explicit migration warning(s) in fixture.`);

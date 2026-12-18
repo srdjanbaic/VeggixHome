@@ -749,3 +749,78 @@
  .preview-volume-control input[type="range"]{width:55px}
  .preview-volume-control span{min-width:29px;font-size:9px}
 }
+
+
+/* Audio waveform: generated from decoded source audio samples. */
+.clip.audio {
+  isolation: isolate;
+}
+
+.clip.audio .clip-title,
+.clip.audio small {
+  position: relative;
+  z-index: 2;
+  text-shadow: 0 1px 3px #172016;
+}
+
+.audio-waveform {
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  top: 50%;
+  height: 22px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1px;
+  overflow: hidden;
+  opacity: .92;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.audio-waveform::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: #c5ed9c55;
+  transform: translateY(-50%);
+}
+
+.audio-waveform i {
+  display: block;
+  flex: 1 1 0;
+  min-width: 1px;
+  max-width: 3px;
+  height: 50%;
+  background: #c5ed9c;
+  border-radius: 1px;
+  box-shadow: 0 0 2px #b4e98a70;
+  position: relative;
+  z-index: 1;
+}
+
+
+/* Stage 6: stronger magnetic snapping feedback */
+.playhead.snapped {
+  width: 2px;
+  background: #75e0a0;
+  box-shadow: 0 0 5px #75e0a0, 0 0 11px #75e0a080;
+}
+.playhead.snapped .playhead-cap {
+  background: #75e0a0;
+}
+
+
+/* Stage 6 repair: keep the time ruler visible while vertically scrolling tracks. */
+.timeline-scroll > .timeline-inner > .ruler {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  flex: 0 0 27px;
+  background-color: #252a31;
+}

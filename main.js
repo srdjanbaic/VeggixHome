@@ -3,6 +3,8 @@ const path = require('path');
 const fs = require('fs');
 const { spawn, execFileSync } = require('child_process');
 const os = require('os');
+const { getMltEncodingArgs } = require('./src/engine/mlt-encoding');
+const { aggregateWaveform } = require('./src/engine/audio-waveform');
 
 let win;
 
@@ -138,6 +140,84 @@ ipcMain.handle('media:probe', async (_e, filePath) => {
   });
 });
 
+
+// Generate a compact waveform from real decoded audio samples.
+const waveformCache = new Map();
+
+ipcMain.handle('media:waveform', async (_event, filePath) => {
+  try {
+    if (typeof filePath !== 'string' || !filePath.trim()) return null;
+
+    const stat = fs.statSync(filePath);
+    if (!stat.isFile()) return null;
+
+    const cacheKey = `${filePath}:${stat.size}:${stat.mtimeMs}`;
+    if (waveformCache.has(cacheKey)) {
+      return waveformCache.get(cacheKey);
+    }
+
+    const peaks = await new Promise(resolve => {
+      const chunks = [];
+      let totalBytes = 0;
+      let failed = false;
+
+      const proc = spawn('ffmpeg', [
+        '-v', 'error',
+        '-nostdin',
+        '-i', filePath,
+        '-map', '0:a:0',
+        '-vn',
+        '-ac', '1',
+        '-ar', '200',
+        '-t', '7200',
+        '-f', 'f32le',
+        'pipe:1'
+      ]);
+
+      proc.stdout.on('data', chunk => {
+        totalBytes += chunk.length;
+
+        if (totalBytes > 8 * 1024 * 1024) {
+          failed = true;
+          proc.kill('SIGKILL');
+          return;
+        }
+
+        chunks.push(chunk);
+      });
+
+      proc.on('error', () => resolve(null));
+
+      proc.on('close', code => {
+        if (failed || code !== 0 || !totalBytes) {
+          resolve(null);
+          return;
+        }
+
+        try {
+          resolve(aggregateWaveform(Buffer.concat(chunks), 1800));
+        } catch {
+          resolve(null);
+        }
+      });
+    });
+
+    if (!Array.isArray(peaks) || !peaks.length) return null;
+
+    waveformCache.set(cacheKey, peaks);
+
+    while (waveformCache.size > 80) {
+      waveformCache.delete(waveformCache.keys().next().value);
+    }
+
+    return peaks;
+  } catch (error) {
+    console.error('Audio waveform generation failed:', error);
+    return null;
+  }
+});
+
+
 // --------------------------------------------------
 // VIDEO RENDERING
 // --------------------------------------------------
@@ -153,23 +233,26 @@ async function executeMltRender(options, progressChannel = 'render:progress') {
   if (activeRender) throw new Error('Render is already running.');
 
   const outputPath = options.outputPath;
-  if (!outputPath) throw new Error('Nije izabrana lokacija za izvoz.');
+  if (!outputPath) throw new Error('No output location was selected.');
   if (path.extname(outputPath).toLowerCase() !== '.mp4') {
-    throw new Error('MLT test renderer trenutno podržava samo MP4. Izaberi FFmpeg za MKV ili WebM.');
+    throw new Error('The MLT renderer currently supports MP4 only. Select FFmpeg for MKV or WebM.');
   }
   if (!Array.isArray(options.clips) || !options.clips.length) {
-    throw new Error('Timeline je prazan.');
+    throw new Error('The timeline is empty.');
   }
   if (!Array.isArray(options.tracks)) {
-    throw new Error('Nedostaju podaci o trakama projekta. Sačuvaj projekat i pokušaj ponovo.');
+    throw new Error('Project track data is missing. Save the project and try again.');
   }
-  if (!fs.existsSync('/dev/dri/renderD128')) {
-    throw new Error('MLT VAAPI uređaj nije pronađen (/dev/dri/renderD128). Izaberi FFmpeg renderer.');
+  const renderQuality = options.renderQuality || 'balanced';
+  const encodingArgs = getMltEncodingArgs(renderQuality);
+
+  if (renderQuality === 'hardware' && !fs.existsSync('/dev/dri/renderD128')) {
+    throw new Error('MLT VAAPI device not found (/dev/dri/renderD128). Choose Balanced or High Quality.');
   }
   try {
     execFileSync('melt', ['-version'], { stdio: 'ignore' });
   } catch {
-    throw new Error('MLT (melt) nije instaliran. Instaliraj paket melt ili izaberi FFmpeg renderer.');
+    throw new Error('MLT (melt) is not installed. Install the melt package or select the FFmpeg renderer.');
   }
 
   const { normalizeProject, generateMltXml } = require('./src/engine/mlt-adapter');
@@ -182,13 +265,13 @@ async function executeMltRender(options, progressChannel = 'render:progress') {
   };
   const normalized = normalizeProject(projectOptions);
   if (!normalized.clips.some(clip => clip.kind === 'video')) {
-    throw new Error('MLT izvoz zahteva najmanje jedan video, image ili color klip.');
+    throw new Error('MLT export requires at least one video, image, or color clip.');
   }
   if (normalized.warnings.length) {
     throw new Error(
-      'MLT nije pokrenut jer projekat sadrži funkcije koje još nisu potpuno podržane:\n• ' +
+      'MLT export was not started because the project contains features that are not fully supported yet:\n• ' +
       normalized.warnings.join('\n• ') +
-      '\n\nIzaberi FFmpeg renderer da bi sačuvao postojeće ponašanje efekata.'
+      '\n\nSelect the FFmpeg renderer to preserve the current effects behavior.'
     );
   }
 
@@ -200,10 +283,7 @@ async function executeMltRender(options, progressChannel = 'render:progress') {
   const args = [
     xmlPath,
     '-consumer', `avformat:${outputPath}`,
-    'vcodec=h264_vaapi',
-    'vaapi_device=/dev/dri/renderD128',
-    'pix_fmt=vaapi',
-    'qp=23',
+    ...encodingArgs,
     'real_time=-1'
   ];
   if (normalized.clips.some(clip => clip.kind === 'audio')) {
@@ -239,7 +319,7 @@ async function executeMltRender(options, progressChannel = 'render:progress') {
       if (settled) return;
       settled = true;
       cleanup();
-      reject(new Error(`MLT nije moguće pokrenuti: ${error.message}`));
+      reject(new Error(`Unable to start MLT: ${error.message}`));
     });
     child.on('close', code => {
       if (settled) return;
@@ -252,14 +332,14 @@ async function executeMltRender(options, progressChannel = 'render:progress') {
             '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', outputPath
           ], { encoding: 'utf8' }).trim();
           if (codec !== 'h264' || fs.statSync(outputPath).size === 0) {
-            throw new Error(`Neočekivan izlazni video kodek: ${codec || 'nepoznat'}.`);
+            throw new Error(`Unexpected output video codec: ${codec || 'nepoznat'}.`);
           }
           resolve({ success: true, outputPath, renderer: 'mlt', warnings: [] });
         } catch (error) {
-          reject(new Error(`MLT je završio, ali MP4 provera nije prošla: ${error.message}`));
+          reject(new Error(`MLT finished, but MP4 validation failed: ${error.message}`));
         }
       } else {
-        reject(new Error(log.slice(-3000) || `MLT je završio sa kodom ${code}.`));
+        reject(new Error(log.slice(-3000) || `MLT exited with code ${code}.`));
       }
     });
   });
@@ -281,19 +361,19 @@ async function executeRender(options, progressChannel = 'render:progress') {
   const outputPath = options.outputPath;
 
   if (!outputPath) {
-    throw new Error('Nije izabrana lokacija za izvoz.');
+    throw new Error('No output location was selected.');
   }
 
   const fps = Number(options.fps);
   if (![24, 25, 30, 50, 60].includes(fps)) {
-    throw new Error('Neispravan FPS projekta. Dozvoljene vrednosti su 24, 25, 30, 50 i 60.');
+    throw new Error('Invalid project frame rate. Allowed values are 24, 25, 30, 50, and 60.');
   }
 
   const resolutionMatch = String(options.resolution || '1920 × 1080')
     .match(/^(\d+)\s*[×x]\s*(\d+)$/i);
 
   if (!resolutionMatch) {
-    throw new Error('Neispravna rezolucija projekta.');
+    throw new Error('Invalid project resolution.');
   }
 
   const W = Number(resolutionMatch[1]);
@@ -302,7 +382,7 @@ async function executeRender(options, progressChannel = 'render:progress') {
   if (!Number.isInteger(W) || !Number.isInteger(H) ||
       W < 16 || H < 16 || W > 8192 || H > 8192 ||
       W % 2 !== 0 || H % 2 !== 0) {
-    throw new Error('Širina i visina moraju biti parni brojevi između 16 i 8192 piksela.');
+    throw new Error('Width and height must be even numbers between 16 and 8192 pixels.');
   }
 
   const allClips = Array.isArray(options.clips) ? options.clips : [];
@@ -337,7 +417,7 @@ async function executeRender(options, progressChannel = 'render:progress') {
     }));
 
   if (!videoClips.length) {
-    throw new Error('Timeline nema video, slike ili Color klipove za izvoz.');
+    throw new Error('The timeline has no video, image, or color clips to export.');
   }
 
   const totalDuration = Math.max(
@@ -419,18 +499,13 @@ async function executeRender(options, progressChannel = 'render:progress') {
     const brightness = Math.max(-1, Math.min(1, Number(clip.brightness) || 0));
     const contrast = Math.max(0, Math.min(3, Number(clip.contrast) || 1));
     const saturation = Math.max(0, Math.min(3, Number(clip.saturation) || 1));
-    const blur = Math.max(0, Math.min(20, Number(clip.blur) || 0));
     const sharpen = Math.max(0, Math.min(5, Number(clip.sharpen) || 0));
-    const glow = Math.max(0, Math.min(5, Number(clip.glow) || 0));
-    const glowRadius = Math.max(0, Math.min(30, Number(clip.glowRadius) || 0));
-
     if (brightness !== 0 || contrast !== 1 || saturation !== 1) {
       filters.push(
         `eq=brightness=${brightness}:contrast=${contrast}:saturation=${saturation}`
       );
     }
 
-    if (blur > 0) filters.push(`gblur=sigma=${blur}`);
     if (sharpen > 0) {
       filters.push(`unsharp=5:5:${sharpen.toFixed(2)}:5:5:0`);
     }
@@ -449,6 +524,7 @@ async function executeRender(options, progressChannel = 'render:progress') {
       filters.push(`vignette=angle=${angle.toFixed(4)}`);
     }
 
+    // Keep alpha available for keyed clips and existing fade controls.
     // Zadržavamo postojeće fade kontrole.
     filters.push('format=rgba');
 
@@ -465,35 +541,10 @@ async function executeRender(options, progressChannel = 'render:progress') {
       );
     }
 
-    // Xfade zahteva identičan format oba ulaza.
     filters.push('format=yuv444p');
     filters.push(`fps=${fps}`);
 
-    if (glow > 0 && glowRadius > 0) {
-      const glowBase = `glowbase${i}`;
-      const glowBlur = `glowblur${i}`;
-      const glowLayer = `glowlayer${i}`;
-
-      graph.push(
-        `[${input}:v]${filters.join(',')},format=gbrp,split=2[${glowBase}][${glowBlur}]`
-      );
-
-      graph.push(
-        `[${glowBlur}]lutrgb=` +
-        `r='if(gte(val,122),min(255,(val-122)*2),0)':` +
-        `g='if(gte(val,122),min(255,(val-122)*2),0)':` +
-        `b='if(gte(val,122),min(255,(val-122)*2),0)',` +
-        `gblur=sigma=${glowRadius}[${glowLayer}]`
-      );
-
-      graph.push(
-        `[${glowBase}][${glowLayer}]` +
-        `blend=all_mode=screen:all_opacity=${(glow / 5).toFixed(3)},` +
-        `format=yuv444p[${label}]`
-      );
-    } else {
-      graph.push(`[${input}:v]${filters.join(',')}[${label}]`);
-    }
+    graph.push(`[${input}:v]${filters.join(',')}[${label}]`);
 
     return {
       ...clip,
@@ -908,7 +959,7 @@ async function executeRender(options, progressChannel = 'render:progress') {
       activeRender = null;
       cleanupTitleFiles();
       reject(new Error(
-        `FFmpeg nije moguće pokrenuti: ${error.message}. ` +
+        `Unable to start FFmpeg: ${error.message}. ` +
         'Proveri instalaciju komandom: sudo apt install ffmpeg'
       ));
     });
@@ -922,7 +973,7 @@ async function executeRender(options, progressChannel = 'render:progress') {
       } else {
         reject(new Error(
           errorOutput.slice(-2500) ||
-          `FFmpeg je završio sa kodom ${code}`
+          `FFmpeg exited with code ${code}`
         ));
       }
     });

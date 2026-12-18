@@ -9,6 +9,8 @@ node --check main.js
 node --check preload.js
 node --check src/js/app.js
 node --check src/engine/mlt-adapter.js
+node --check src/engine/mlt-encoding.js
+node --check tests/mlt-encoding.test.js
 node --check tests/mlt-adapter.test.js
 bash -n scripts/test-mlt-adapter.sh
 
@@ -32,7 +34,7 @@ import sys
 import xml.etree.ElementTree as ET
 root = ET.parse(sys.argv[1]).getroot()
 services = [p.text for p in root.findall('.//filter/property[@name="mlt_service"]')]
-required = {'avfilter.eq', 'avfilter.gblur', 'avfilter.unsharp',
+required = {'avfilter.eq', 'avfilter.unsharp',
             'avfilter.vignette', 'affine', 'volume', 'qtext', 'sepia'}
 missing = sorted(required - set(services))
 if missing:
@@ -52,7 +54,7 @@ if ! command -v melt >/dev/null 2>&1; then
   exit 0
 fi
 
-for service in avfilter.eq avfilter.gblur avfilter.unsharp avfilter.vignette affine qtext volume sepia; do
+for service in avfilter.eq avfilter.unsharp avfilter.vignette affine qtext volume sepia; do
   query_output="$(melt -query "filter=$service" 2>&1 || true)"
   if grep -Fq "$service" <<< "$query_output"; then
     printf 'OK: %s\n' "$service"
@@ -80,7 +82,7 @@ const project = {
       id: 'smoke-video', type: 'color', trackId: 0,
       mediaPath: 'color:black:smoke', color: 'blue',
       start: 0, duration: 2, sourceIn: 0,
-      brightness: 0.1, contrast: 1.1, blur: 1,
+      brightness: 0.1, contrast: 1.1,
       fadeIn: 0.2,
       keyframes: [
         { property: 'positionX', time: 0, value: 50 },

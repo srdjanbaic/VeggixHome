@@ -218,7 +218,7 @@ function normalizeProject(project = {}) {
       const p = clip.properties;
       const supportedKeyframes = new Set([
         'positionX', 'positionY', 'scaleX', 'scaleY', 'opacity',
-        'volume', 'brightness', 'contrast', 'saturation', 'blur'
+        'volume', 'brightness', 'contrast', 'saturation'
       ]);
       for (const frame of clip.keyframes) {
         if (!supportedKeyframes.has(frame.property)) {
@@ -227,9 +227,6 @@ function normalizeProject(project = {}) {
       }
       if (clip.kind === 'text' && p.shadow) {
         warnings.push(`Klip ${clip.id}: senka teksta nije podržana qtext mapiranjem u ovoj fazi.`);
-      }
-      if (clip.kind === 'video' && number(p.glow) > 0) {
-        warnings.push(`Klip ${clip.id}: Glow nije mapiran u stabilni MLT CPU lanac; koristi se postojeći FFmpeg renderer za ovaj efekat.`);
       }
       if (clip.kind === 'text' && number(p.outlineWidth) > 3) {
         warnings.push(`Klip ${clip.id}: MLT qtext ograničava outline na 3 px; vrednost je umanjena.`);
@@ -426,17 +423,6 @@ function clipFiltersXml(clip, index) {
     }));
   }
 
-  // Keep this MLT timeline on standard CPU image formats. Movit filters emit
-  // GLSL textures; the current multi-track tractor/qtblend output path cannot
-  // safely consume those textures in MLT 7.30.
-  const blur = number(p.blur);
-  if (blur > 0 || hasKeyframes(clip, ['blur'])) {
-    filters.push(filterXml(id('blur'), 0, last, 'avfilter.gblur', {
-      'av.sigma': animatedNumber(clip, 'blur', blur, value => Math.max(0, value)),
-      'av.steps': 1
-    }));
-  }
-
   const sharpen = clamp(p.sharpen, 0, 5);
   if (sharpen > 0) {
     filters.push(filterXml(id('sharpen'), 0, last, 'avfilter.unsharp', {
@@ -444,12 +430,6 @@ function clipFiltersXml(clip, index) {
       'av.luma_msize_y': 5,
       'av.luma_amount': fmt(sharpen)
     }));
-  }
-
-  const glow = clamp(p.glow, 0, 5);
-  if (glow > 0) {
-    // Deliberately not approximated with a plain blur: that would change the
-    // effect. The migration warning keeps the existing FFmpeg path available.
   }
 
   const vignette = clamp(p.vignette, 0, 100);
