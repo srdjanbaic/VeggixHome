@@ -8,6 +8,7 @@ const { aggregateWaveform } = require('./src/engine/audio-waveform');
 const { createLogger } = require('./src/engine/logger');
 const { saveProjectFile, loadProjectFile } = require('./src/engine/project-format');
 const { clipSpeed, isSpeedChanged, audioSpeedFilters, MAX_REVERSE_SECONDS } = require('./src/engine/clip-speed');
+const { hasTransform, ffmpegContentFilters } = require('./src/engine/clip-transform');
 const { cacheKey: mediaCacheKey, createMediaCache, createQueue } = require('./src/engine/media-cache');
 
 let win;
@@ -711,11 +712,14 @@ async function executeRender(options, progressChannel = 'render:progress') {
     const label = `prepared${i}`;
 
     const sourceSpan = clip.duration * (clip.speed || 1);
+    // Klipovi sa transformacijom (crop, rotacija, flip, skala, pozicija) nemaju crne trake:
+    // slika klipa se transformiše sama, pa se stavlja na providno platno (vidi kraj lanca).
+    const transformed = (clip.type === 'video' || clip.type === 'image') && hasTransform(clip);
     const filters = [
       `trim=start=${clip.sourceIn}:duration=${sourceSpan}`,
       'setpts=PTS-STARTPTS',
       `scale=${W}:${H}:force_original_aspect_ratio=decrease`,
-      `pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=black`,
+      ...(transformed ? [] : [`pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=black`]),
       'setsar=1'
     ];
     // reverse ide posle scale/pad da bi u memoriji bili kadrovi izlazne rezolucije.
@@ -770,10 +774,24 @@ async function executeRender(options, progressChannel = 'render:progress') {
       );
     }
 
-    filters.push('format=yuv444p');
-    filters.push(`fps=${fps}`);
+    if (transformed) {
+      const tf = ffmpegContentFilters(clip, W, H);
+      filters.push('format=rgba', ...tf.filters);
+      graph.push(`[${input}:v]${filters.join(',')}[tcontent${i}]`);
+      graph.push(
+        `color=c=black@0:s=${W}x${H}:r=${fps}:d=${(clip.duration + 1).toFixed(3)},format=rgba[tcanvas${i}]`
+      );
+      graph.push(
+        `[tcanvas${i}][tcontent${i}]overlay=` +
+        `x='(main_w-overlay_w)/2+${tf.dx}':y='(main_h-overlay_h)/2+${tf.dy}':` +
+        `eof_action=endall:format=auto,format=yuva444p,fps=${fps}[${label}]`
+      );
+    } else {
+      filters.push('format=yuv444p');
+      filters.push(`fps=${fps}`);
 
-    graph.push(`[${input}:v]${filters.join(',')}[${label}]`);
+      graph.push(`[${input}:v]${filters.join(',')}[${label}]`);
+    }
 
     return {
       ...clip,
@@ -824,8 +842,10 @@ async function executeRender(options, progressChannel = 'render:progress') {
         const transitionType =
           item.transition === 'dissolve' ? 'dissolve' : 'fade';
 
+        graph.push(`[${previous.label}]format=yuv444p[${previous.label}_x]`);
+        graph.push(`[${item.label}]format=yuv444p[${item.label}_x]`);
         graph.push(
-          `[${previous.label}][${item.label}]` +
+          `[${previous.label}_x][${item.label}_x]` +
           `xfade=transition=${transitionType}:` +
           `duration=${overlap.toFixed(6)}:` +
           `offset=${offset.toFixed(6)},` +

@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 const FORMAT = 'veggix-vegas';
-const CURRENT_VERSION = 6;
+const CURRENT_VERSION = 7;
 
 // Svaki korak podiže projekat za tačno jednu verziju.
 // Kad dodate novu verziju formata: podignite CURRENT_VERSION i dodajte korak ovde.
@@ -16,7 +16,9 @@ const MIGRATIONS = {
   4: normalize,
   // 5 -> 6: klipovi dobijaju opciona polja speed i reverse (podrazumevano 1 i false).
   // Stariji programi bi ih tiho ignorisali, zato je format podignut: oni odbijaju v6.
-  5: normalize
+  5: normalize,
+  // 6 -> 7: klipovi dobijaju opciona polja za transformaciju (positionX/Y, scaleX/Y, rotation, flipH/V, crop*).
+  6: normalize
 };
 
 function normalize(data) {

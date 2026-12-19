@@ -619,7 +619,7 @@ function renderInspector(){
  if(c.type==='video'||c.type==='audio'){
   out+='<div class="prop-row"><div class="prop"><label>Speed (×)</label><input id="p-speed" type="number" list="speed-presets" min="0.25" max="4" step="0.05" value="'+clipSpeed(c)+'"><datalist id="speed-presets"><option value="0.25"><option value="0.5"><option value="0.75"><option value="1"><option value="1.5"><option value="2"><option value="3"><option value="4"></datalist></div>';
   out+='<div class="prop"><label>Reverse</label><label class="tool-check"><input id="p-reverse" type="checkbox" '+(c.reverse?'checked':'')+'> Play backwards</label></div></div>';
-  if(c.reverse)out+='<div class="hint">Reverse preview is choppy; export and Render Preview are smooth (max 10 s per video clip).</div>';
+  if(c.reverse)out+='<div class="inspector-note">Reverse preview is choppy; export and Render Preview are smooth (max 10 s per video clip).</div>';
  }
 
  if(c.type==='audio'){
@@ -665,6 +665,22 @@ function renderInspector(){
   out+='<div class="inspector-section">TITLE FADES</div>';
   out+='<div class="prop"><label>Fade In · '+val('fadeIn').toFixed(2)+' sec</label><input id="p-fadein" type="range" min="0" max="5" step=".05" value="'+val('fadeIn')+'"></div>';
   out+='<div class="prop"><label>Fade Out · '+val('fadeOut').toFixed(2)+' sec</label><input id="p-fadeout" type="range" min="0" max="5" step=".05" value="'+val('fadeOut')+'"></div>';
+ }
+
+ if(c.type==='video'||c.type==='image'){
+  const pct=v=>Math.round(v*100)/100;
+  const scx=clipStatic(c,'scaleX',1),scy=clipStatic(c,'scaleY',1);
+  const ni=(id,label,value,min,max,step)=>'<div class="prop"><label>'+label+'</label><input id="'+id+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'"></div>';
+  out+='<div class="inspector-section">TRANSFORM</div>';
+  out+='<div class="prop-row">'+ni('p-posx','Position X (%)',pct(clipStatic(c,'positionX',50)),-300,400,1)+ni('p-posy','Position Y (%)',pct(clipStatic(c,'positionY',50)),-300,400,1)+'</div>';
+  out+='<div class="prop-row">'+ni('p-scalex','Scale X (%)',pct(scx*100),5,400,1)+ni('p-scaley','Scale Y (%)',pct(scy*100),5,400,1)+'</div>';
+  out+='<div class="prop-row"><label class="check-prop"><input id="p-scalelock" type="checkbox" '+(Math.abs(scx-scy)<1e-6?'checked':'')+'> Keep proportions</label></div>';
+  out+='<div class="prop-row">'+ni('p-rotation','Rotation (°)',pct(clipStatic(c,'rotation',0)),-360,360,1)+'<div class="prop"><label>Flip</label><label class="tool-check"><input id="p-fliph" type="checkbox" '+(c.flipH?'checked':'')+'> Horizontal</label><label class="tool-check"><input id="p-flipv" type="checkbox" '+(c.flipV?'checked':'')+'> Vertical</label></div></div>';
+  out+='<div class="inspector-section">CROP (% of picture)</div>';
+  out+='<div class="prop-row">'+ni('p-crop-l','Left',pct(clipStatic(c,'cropLeft',0)),0,95,1)+ni('p-crop-r','Right',pct(clipStatic(c,'cropRight',0)),0,95,1)+'</div>';
+  out+='<div class="prop-row">'+ni('p-crop-t','Top',pct(clipStatic(c,'cropTop',0)),0,95,1)+ni('p-crop-b','Bottom',pct(clipStatic(c,'cropBottom',0)),0,95,1)+'</div>';
+  out+='<div class="inspector-actions"><button id="p-transform-reset" type="button">Reset transform</button></div>';
+  out+='<div class="inspector-note">Crop needs the FFmpeg renderer. Animate position and scale with keyframes below.</div>';
  }
 
  if(['video','image','audio'].includes(c.type)){
@@ -733,6 +749,55 @@ function renderInspector(){
    try{window.veggix.log('info','Speed set to '+n+' on clip '+c.name+', duration now '+c.duration.toFixed(2)+' s')}catch(_){}
   });
  }
+ // ---- Transform inputs ----
+ const TF_KEYS=['positionX','positionY','scaleX','scaleY','rotation','flipH','flipV','cropLeft','cropRight','cropTop','cropBottom'];
+ const bindTf=(id,apply,{refresh=true}={})=>{
+  const el=$('#'+id);if(!el)return;
+  el.addEventListener('focus',beginEdit);
+  el.addEventListener('change',()=>{
+   beginEdit();
+   apply(el);
+   endEdit();
+   if(refresh)refreshTimeline();
+  });
+ };
+ const numVal=(el,min,max,def)=>{const n=Number(el.value);return Number.isFinite(n)?Math.min(max,Math.max(min,n)):def};
+ bindTf('p-posx',el=>{c.positionX=numVal(el,-300,400,50)});
+ bindTf('p-posy',el=>{c.positionY=numVal(el,-300,400,50)});
+ const scaleChanged=(axis)=>el=>{
+  const v=numVal(el,5,400,100)/100;
+  const lock=$('#p-scalelock');
+  if(lock&&lock.checked){
+   c.scaleX=v;c.scaleY=v;
+   $('#p-scalex').value=v*100;$('#p-scaley').value=v*100;
+  }else c[axis]=v;
+ };
+ bindTf('p-scalex',scaleChanged('scaleX'));
+ bindTf('p-scaley',scaleChanged('scaleY'));
+ bindTf('p-scalelock',el=>{if(el.checked){const v=clipStatic(c,'scaleX',1);c.scaleX=v;c.scaleY=v;$('#p-scaley').value=v*100}});
+ bindTf('p-rotation',el=>{c.rotation=numVal(el,-360,360,0)});
+ bindTf('p-fliph',el=>{c.flipH=el.checked});
+ bindTf('p-flipv',el=>{c.flipV=el.checked});
+ [['p-crop-l','cropLeft'],['p-crop-r','cropRight'],['p-crop-t','cropTop'],['p-crop-b','cropBottom']].forEach(([id,key])=>{
+  bindTf(id,el=>{
+   c[key]=numVal(el,0,95,0);
+   // zbir suprotnih ivica ne sme preći 95%
+   const pair=key==='cropLeft'?'cropRight':key==='cropRight'?'cropLeft':key==='cropTop'?'cropBottom':'cropTop';
+   if(clipStatic(c,key,0)+clipStatic(c,pair,0)>95){
+    c[pair]=95-clipStatic(c,key,0);
+    const other=document.getElementById({cropLeft:'p-crop-l',cropRight:'p-crop-r',cropTop:'p-crop-t',cropBottom:'p-crop-b'}[pair]);
+    if(other)other.value=c[pair];
+   }
+  });
+ });
+ const tfReset=$('#p-transform-reset');
+ if(tfReset)tfReset.addEventListener('click',()=>{
+  snapshot();
+  TF_KEYS.forEach(k=>{delete c[k]});
+  refreshTimeline();renderInspector();
+  msg('Transform reset');
+ });
+
  const reverseInput=$('#p-reverse');
  if(reverseInput){
   reverseInput.addEventListener('change',()=>{
@@ -876,7 +941,8 @@ function renderInspector(){
    const frames=framesForProperty();
    const t=currentTime();
    const fallback={
-    positionX:50,positionY:50,scaleX:1,scaleY:1,
+    positionX:clipStatic(c,'positionX',50),positionY:clipStatic(c,'positionY',50),
+    scaleX:clipStatic(c,'scaleX',1),scaleY:clipStatic(c,'scaleY',1),
     opacity:1,volume:1,brightness:0,contrast:1,saturation:1
    }[currentProperty()]??0;
 
@@ -1460,18 +1526,35 @@ function keyframeValue(c, property, fallback){
  return defaultValue;
 }
 
+// Statička transformacija klipa (vidi src/engine/clip-transform.js): crop, flip, skala, rotacija, pozicija.
+// Pozicija je u % okvira projekta (50 = centar), isto kao u exportu.
+function clipStatic(c,key,def){const v=Number(c&&c[key]);return Number.isFinite(v)?v:def}
+function clipCrop(c){
+ const g=k=>Math.max(0,Math.min(95,clipStatic(c,k,0)));
+ let l=g('cropLeft'),r=g('cropRight'),t=g('cropTop'),b=g('cropBottom');
+ if(l+r>95){const k=95/(l+r);l*=k;r*=k}
+ if(t+b>95){const k=95/(t+b);t*=k;b*=k}
+ return {l,r,t,b};
+}
 function clipTransform(c){
- const x=keyframeValue(c,'positionX',50)-50;
- const y=keyframeValue(c,'positionY',50)-50;
- const sx=Math.max(.01,keyframeValue(c,'scaleX',1));
- const sy=Math.max(.01,keyframeValue(c,'scaleY',1));
- return 'translate('+x+'%, '+y+'%) scale('+sx+', '+sy+')';
+ const frame=$('#preview-frame');
+ const fw=frame?frame.clientWidth:0,fh=frame?frame.clientHeight:0;
+ const px=keyframeValue(c,'positionX',clipStatic(c,'positionX',50))-50;
+ const py=keyframeValue(c,'positionY',clipStatic(c,'positionY',50))-50;
+ const sx=Math.max(.01,keyframeValue(c,'scaleX',clipStatic(c,'scaleX',1)));
+ const sy=Math.max(.01,keyframeValue(c,'scaleY',clipStatic(c,'scaleY',1)));
+ const rot=clipStatic(c,'rotation',0);
+ const fx=c.flipH?-1:1,fy=c.flipV?-1:1;
+ const move=fw&&fh?'translate('+(px/100*fw)+'px, '+(py/100*fh)+'px)':'translate('+px+'%, '+py+'%)';
+ return move+(rot?' rotate('+rot+'deg)':'')+' scale('+(sx*fx)+', '+(sy*fy)+')';
 }
 
 function applyClipTransform(element,c){
  if(!element)return;
  element.style.transformOrigin='center center';
  element.style.transform=clipTransform(c);
+ const k=clipCrop(c);
+ element.style.clipPath=(k.l||k.r||k.t||k.b)?'inset('+k.t+'% '+k.r+'% '+k.b+'% '+k.l+'%)':'';
 }
 
 function previewFilter(c){
@@ -2146,7 +2229,7 @@ function deleteSelected(){
 }
 function undo(){if(!state.history.length)return;state.future.push(JSON.stringify({clips:state.clips,media:state.media,tracks:state.tracks,markers:state.markers}));restore(state.history.pop());msg('Undo')}
 function redo(){if(!state.future.length)return;state.history.push(JSON.stringify({clips:state.clips,media:state.media,tracks:state.tracks,markers:state.markers}));restore(state.future.pop());msg('Redo')}
-async function save(){let data={format:'veggix-vegas',version:6,projectName:state.projectName,fps:Number($('#fps').value),resolution:$('#resolution').value,media:state.media,clips:state.clips,tracks:state.tracks,markers:state.markers};let p=await window.veggix.saveProject(data);if(p){state.projectName=p.split('/').pop();render();msg('Project saved')}}
+async function save(){let data={format:'veggix-vegas',version:7,projectName:state.projectName,fps:Number($('#fps').value),resolution:$('#resolution').value,media:state.media,clips:state.clips,tracks:state.tracks,markers:state.markers};let p=await window.veggix.saveProject(data);if(p){state.projectName=p.split('/').pop();render();msg('Project saved')}}
 async function openProject(){let d=await window.veggix.openProject();if(!d)return;if(d.format!=='veggix-vegas'){msg('Unsupported project file');return}state.media=d.media||[];state.clips=(d.clips||[]).map(c=>({volume:1,brightness:0,contrast:1,saturation:1,sharpen:0,grayscale:0,sepia:0,vignette:0,fadeIn:0,fadeOut:0,audioFadeIn:0,audioFadeOut:0,transition:'none',...c}));state.tracks=d.tracks||state.tracks;state.markers=d.markers||[];state.projectName=d.projectName||'Project';state.fps=d.fps||25;$('#fps').value=state.fps;if(d.resolution)setResolutionOption(d.resolution);state.selected=null;state.playhead=0;state.history=[];state.future=[];render();msg('Project loaded');prepareAllMedia()}
 function setResolutionOption(value){
  const select=$('#resolution');

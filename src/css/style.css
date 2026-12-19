@@ -856,3 +856,11 @@
   background: rgba(229, 162, 45, 0.16);
   pointer-events: none;
 }
+
+/* Short explanatory note under Inspector controls. */
+.inspector-note {
+  margin: 6px 0 2px;
+  color: #929aa6;
+  font-size: 11px;
+  line-height: 1.4;
+}

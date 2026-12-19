@@ -8,6 +8,8 @@
  * Unsupported or approximate mappings are reported in `warnings`.
  */
 
+const { transformOf, hasCrop } = require('./clip-transform');
+
 function number(value, fallback = 0) {
   const result = Number(value);
   return Number.isFinite(result) ? result : fallback;
@@ -130,6 +132,16 @@ function normalizeProject(project = {}) {
     }
     if (start < 0 || sourceIn < 0) {
       throw new Error(`Klip ${id}: negativna pozicija ili sourceIn.`);
+    }
+
+    if (clip.type === 'video' || clip.type === 'image') {
+      const tf = transformOf(clip);
+      if (hasCrop(tf)) {
+        warnings.push(`Klip ${id}: crop još nije podržan u MLT-u; koristite FFmpeg render.`);
+      }
+      if (Math.abs(tf.scaleX - tf.scaleY) > 1e-3) {
+        warnings.push(`Klip ${id}: različita skala X i Y nije podržana u MLT-u (čuva razmeru slike); koristite FFmpeg render ili iste vrednosti.`);
+      }
     }
 
     if ((clip.type === 'video' || clip.type === 'audio') &&
@@ -354,10 +366,11 @@ function transformRectCurve(clip) {
   const frames = frameSamples(clip, properties, extraFrames);
   return frames.map(frame => {
     const seconds = frame / clip.fps;
-    const x = keyframeValueAt(p, 'positionX', seconds, 50);
-    const y = keyframeValueAt(p, 'positionY', seconds, 50);
-    const sx = Math.max(0.01, keyframeValueAt(p, 'scaleX', seconds, 1));
-    const sy = Math.max(0.01, keyframeValueAt(p, 'scaleY', seconds, 1));
+    const tf = transformOf(p);
+    const x = keyframeValueAt(p, 'positionX', seconds, tf.posX);
+    const y = keyframeValueAt(p, 'positionY', seconds, tf.posY);
+    const sx = Math.max(0.01, keyframeValueAt(p, 'scaleX', seconds, tf.scaleX));
+    const sy = Math.max(0.01, keyframeValueAt(p, 'scaleY', seconds, tf.scaleY));
     const width = 100 * sx;
     const height = 100 * sy;
     const left = (100 - width) / 2 + (x - 50);
@@ -453,14 +466,21 @@ function clipFiltersXml(clip, index) {
   const transformProps = ['positionX', 'positionY', 'scaleX', 'scaleY'];
   const hasOpacity = hasKeyframes(clip, ['opacity']) || number(p.fadeIn) > 0 ||
     number(p.fadeOut) > 0 || clip.transitionInFrames > 0 || clip.transitionOutFrames > 0;
+  const tf = transformOf(p);
   const needsTransform = hasKeyframes(clip, transformProps) || hasOpacity ||
-    Math.abs(number(p.positionX, 50) - 50) > 0.001 ||
-    Math.abs(number(p.positionY, 50) - 50) > 0.001 ||
-    Math.abs(number(p.scaleX, 1) - 1) > 0.001 ||
-    Math.abs(number(p.scaleY, 1) - 1) > 0.001;
+    Math.abs(tf.posX - 50) > 0.001 ||
+    Math.abs(tf.posY - 50) > 0.001 ||
+    Math.abs(tf.scaleX - 1) > 0.001 ||
+    Math.abs(tf.scaleY - 1) > 0.001 ||
+    tf.rotation !== 0;
+  // MLT: mirror=flip je horizontalno, mirror=flop vertikalno ogledalo (provereno renderom).
+  if (tf.flipH) filters.push(filterXml(id('flip_h'), 0, last, 'mirror', { mirror: 'flip' }));
+  if (tf.flipV) filters.push(filterXml(id('flip_v'), 0, last, 'mirror', { mirror: 'flop' }));
   if (needsTransform) {
     filters.push(filterXml(id('affine'), 0, last, 'affine', {
       'transition.rect': transformRectCurve(clip),
+      // U affine-u fix_rotate_x je rotacija u ravni slike; pozitivno je u smeru kazaljke na satu (provereno renderom).
+      'transition.fix_rotate_x': tf.rotation !== 0 ? fmt(tf.rotation) : undefined,
       'transition.distort': 0,
       'transition.fill': 1,
       'transition.halign': 'center',
