@@ -2538,6 +2538,9 @@ document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo()}
 });
 render();
+// Prosleđuje greške iz prozora u log fajl (userData/logs/veggix.log).
+window.addEventListener('error',e=>{try{window.veggix.log('error',(e.message||'error')+' @ '+(e.filename||'')+':'+(e.lineno||''))}catch(_){}});
+window.addEventListener('unhandledrejection',e=>{try{window.veggix.log('error','Unhandled rejection: '+(e.reason&&e.reason.stack||e.reason))}catch(_){}});
 // Lightweight crash-recovery snapshot (media references remain on their original disk paths).
 const RECOVERY_KEY='veggix-vegas-autosave-v04';
 function autosave(){try{localStorage.setItem(RECOVERY_KEY,JSON.stringify({format:'veggix-vegas',version:4,projectName:state.projectName,media:state.media,clips:state.clips,tracks:state.tracks,markers:state.markers,fps:state.fps,resolution:$('#resolution').value,updatedAt:Date.now()}));}catch(e){msg('Autosave unavailable: storage limit reached')}}

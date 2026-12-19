@@ -1,5 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('veggix', {
+  log: (level, message) => ipcRenderer.send('log:write', { level, message }),
+  openLogFolder: () => ipcRenderer.invoke('log:open-folder'),
   audioDebugLog: data => ipcRenderer.send('audio:debug-log', data),
   openMedia: () => ipcRenderer.invoke('media:open'),
   saveProject: data => ipcRenderer.invoke('project:save', data),

@@ -1,12 +1,22 @@
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { spawn, execFileSync } = require('child_process');
 const os = require('os');
 const { getMltEncodingArgs } = require('./src/engine/mlt-encoding');
 const { aggregateWaveform } = require('./src/engine/audio-waveform');
+const { createLogger } = require('./src/engine/logger');
+const { saveProjectFile, loadProjectFile } = require('./src/engine/project-format');
 
 let win;
+let logger = createLogger(path.join(os.tmpdir(), 'veggix-logs')); // zamenjuje se u whenReady
+
+process.on('uncaughtException', error => {
+  logger.error(error);
+});
+process.on('unhandledRejection', reason => {
+  logger.error(reason instanceof Error ? reason : new Error(String(reason)));
+});
 
 // Provera da li video-fajl sadrži audio-stream.
 function probeAudioStream(filePath) {
@@ -49,6 +59,8 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  logger = createLogger(path.join(app.getPath('userData'), 'logs'));
+  logger.info(`Veggix Home ${app.getVersion()} started (Electron ${process.versions.electron}, ${process.platform})`);
   createWindow();
 
   app.on('activate', () => {
@@ -101,8 +113,15 @@ ipcMain.handle('project:save', async (_e, data) => {
 
   if (result.canceled || !result.filePath) return null;
 
-  fs.writeFileSync(result.filePath, JSON.stringify(data, null, 2), 'utf8');
-  return result.filePath;
+  try {
+    saveProjectFile(result.filePath, data);
+    logger.info(`Project saved: ${result.filePath}`);
+    return result.filePath;
+  } catch (error) {
+    logger.error(error);
+    dialog.showErrorBox('Could not save project', error.message);
+    return null;
+  }
 });
 
 ipcMain.handle('project:open', async () => {
@@ -113,7 +132,24 @@ ipcMain.handle('project:open', async () => {
 
   if (result.canceled || !result.filePaths[0]) return null;
 
-  return JSON.parse(fs.readFileSync(result.filePaths[0], 'utf8'));
+  const loaded = loadProjectFile(result.filePaths[0]);
+  if (!loaded.ok) {
+    logger.warn(`Project open failed (${result.filePaths[0]}): ${loaded.error}`);
+    dialog.showErrorBox('Could not open project', loaded.error);
+    return null;
+  }
+  logger.info(`Project opened: ${result.filePaths[0]}`);
+  return loaded.data;
+});
+
+ipcMain.on('log:write', (_event, payload) => {
+  const level = ['info', 'warn', 'error'].includes(payload && payload.level) ? payload.level : 'info';
+  logger[level](`[renderer] ${String(payload && payload.message).slice(0, 4000)}`);
+});
+
+ipcMain.handle('log:open-folder', async () => {
+  await shell.openPath(logger.dir);
+  return logger.file;
 });
 
 ipcMain.handle('media:probe', async (_e, filePath) => {
