@@ -92,6 +92,35 @@ const timelineEnd=()=>Math.max(0,duration());
 function snapshot(){state.history.push(JSON.stringify({clips:state.clips,media:state.media,tracks:state.tracks,markers:state.markers}));if(state.history.length>60)state.history.shift();state.future=[]}
 function restore(raw){const d=JSON.parse(raw);state.clips=d.clips;state.media=d.media;state.tracks=d.tracks;state.markers=d.markers||state.markers;state.selected=null;render()}
 function msg(s){$('#footer-message').textContent=s}
+// ---- Multi-selection: state.selected is the primary clip, state.selection holds all selected ids.
+// The list is only valid while it contains state.selected, so any code that sets state.selected alone
+// naturally collapses the selection to that single clip.
+function isSel(id){return id===state.selected||(Array.isArray(state.selection)&&state.selection.includes(state.selected)&&state.selection.includes(id))}
+function selIds(){
+ if(!state.selected)return [];
+ if(Array.isArray(state.selection)&&state.selection.includes(state.selected))return state.selection.filter(id=>state.clips.some(c=>c.id===id));
+ return state.clips.some(c=>c.id===state.selected)?[state.selected]:[];
+}
+function selClips(){const ids=new Set(selIds());return state.clips.filter(c=>ids.has(c.id))}
+function updateSelectionUI(){
+ const ids=new Set(selIds());
+ document.querySelectorAll('.clip').forEach(n=>n.classList.toggle('selected',ids.has(n.dataset.id)));
+ const c=state.clips.find(x=>x.id===state.selected);
+ $('#selection-label').textContent=ids.size>1?ids.size+' clips selected':(c?c.name:'No clip selected');
+}
+function setSelection(ids,primary){
+ ids=[...new Set(ids)].filter(id=>state.clips.some(c=>c.id===id));
+ state.selection=ids;
+ state.selected=ids.length?(ids.includes(primary)?primary:ids[ids.length-1]):null;
+ renderInspector();
+ updateSelectionUI();
+}
+function toggleSelect(id){
+ const ids=selIds();
+ if(ids.includes(id))setSelection(ids.filter(x=>x!==id));
+ else setSelection([...ids,id],id);
+}
+function selectAllClips(){setSelection(state.clips.map(c=>c.id));msg(state.clips.length+' clip(s) selected')}
 function kind(m){let e=m.name.split('.').pop().toLowerCase();return ['mp4','mkv','mov','webm','avi'].includes(e)?'video':['mp3','wav','ogg','flac','m4a','aac'].includes(e)?'audio':'image'}
 // ---- Media cache: thumbnails and preview proxies (kept outside project data) ----
 const proxyUrls=new Map(),thumbUrls=new Map(),mediaPrep=new Set();
@@ -223,7 +252,7 @@ function createSnapLock(excludeId=null) {
    const targets=[{time:state.playhead,priority:0}];
 
    for(const clip of state.clips){
-    if(clip.id===excludeId)continue;
+    if(clip.id===excludeId||(excludeId instanceof Set&&excludeId.has(clip.id)))continue;
     targets.push(
      {time:clip.start,priority:1},
      {time:clip.start+clip.duration,priority:1}
@@ -430,8 +459,8 @@ for(let i=0;i<=tickCount;i++){
  let label=state.zoom>=1500?t.toFixed(2):Number.isInteger(t)?t+'s':t.toFixed(2);
  ruler.insertAdjacentHTML('beforeend','<span class="veggix-ruler-tick '+(major?'major':'')+'" style="left:'+x+'px"></span>'+
  (major?'<span class="veggix-ruler-label" style="left:'+x+'px">'+label+'</span>':''));
-}$('#tracks').innerHTML=state.tracks.map(tr=>`<div class="track" data-track="${tr.id}"><div class="track-label">${tr.name}</div><div class="track-lane">${state.clips.filter(c=>c.trackId===tr.id).map(c=>`<div class="clip ${c.type} ${c.id===state.selected?'selected':''}" data-id="${c.id}" style="left:${c.start*pxPerSec()}px;width:${Math.max(18,c.duration*pxPerSec())}px" title="${esc(c.name)}"><span class="clip-title">${esc(c.name)}</span><small>${c.duration.toFixed(2)} sec</small>${c.type==='audio'?audioWaveformMarkup(c):''}${(Array.isArray(c.keyframes)?c.keyframes:[]).map(k=>{const t=Math.max(0,Math.min(Number(c.duration)||0,Number(k.time)||0));const pct=Number(c.duration)>0?t/Number(c.duration)*100:0;return '<i class="keyframe-diamond kf-'+String(k.property).replace(/[^a-zA-Z0-9_-]/g,'')+'" data-property="'+esc(k.property)+'" data-time="'+t.toFixed(3)+'" title="'+esc(k.property)+' · '+t.toFixed(2)+' s" style="left:'+pct+'%"></i>'}).join('')}<i class="trim-handle trim-left" data-edge="left"></i><i class="trim-handle trim-right" data-edge="right"></i></div>`).join('')}</div></div>`).join('');requestAudioWaveforms();renderCrossfadeZones();document.querySelectorAll('.track').forEach(el=>{el.addEventListener('dragenter',e=>e.preventDefault());el.addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffect='copy';});el.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();const path=e.dataTransfer.getData('media-path')||e.dataTransfer.getData('text/plain');const m=state.media.find(x=>x.path===path);if(m){const r=el.querySelector('.track-lane').getBoundingClientRect();const start=Math.max(0,(e.clientX-r.left)/pxPerSec());addClip(m,Number(el.dataset.track),start);}})});document.querySelectorAll('.clip').forEach(el=>{
- el.addEventListener('click',()=>{state.selected=el.dataset.id;renderInspector();$('#selection-label').textContent=state.clips.find(c=>c.id===state.selected)?.name||'No clip selected'});
+}$('#tracks').innerHTML=state.tracks.map(tr=>`<div class="track" data-track="${tr.id}"><div class="track-label">${tr.name}</div><div class="track-lane">${state.clips.filter(c=>c.trackId===tr.id).map(c=>`<div class="clip ${c.type} ${isSel(c.id)?'selected':''}" data-id="${c.id}" style="left:${c.start*pxPerSec()}px;width:${Math.max(18,c.duration*pxPerSec())}px" title="${esc(c.name)}"><span class="clip-title">${esc(c.name)}</span><small>${c.duration.toFixed(2)} sec</small>${c.type==='audio'?audioWaveformMarkup(c):''}${(Array.isArray(c.keyframes)?c.keyframes:[]).map(k=>{const t=Math.max(0,Math.min(Number(c.duration)||0,Number(k.time)||0));const pct=Number(c.duration)>0?t/Number(c.duration)*100:0;return '<i class="keyframe-diamond kf-'+String(k.property).replace(/[^a-zA-Z0-9_-]/g,'')+'" data-property="'+esc(k.property)+'" data-time="'+t.toFixed(3)+'" title="'+esc(k.property)+' · '+t.toFixed(2)+' s" style="left:'+pct+'%"></i>'}).join('')}<i class="trim-handle trim-left" data-edge="left"></i><i class="trim-handle trim-right" data-edge="right"></i></div>`).join('')}</div></div>`).join('');requestAudioWaveforms();renderCrossfadeZones();document.querySelectorAll('.track').forEach(el=>{el.addEventListener('dragenter',e=>e.preventDefault());el.addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffect='copy';});el.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();const path=e.dataTransfer.getData('media-path')||e.dataTransfer.getData('text/plain');const m=state.media.find(x=>x.path===path);if(m){const r=el.querySelector('.track-lane').getBoundingClientRect();const start=Math.max(0,(e.clientX-r.left)/pxPerSec());addClip(m,Number(el.dataset.track),start);}})});document.querySelectorAll('.clip').forEach(el=>{
+ el.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey)return;if(!isSel(el.dataset.id))setSelection([el.dataset.id])});
  el.querySelectorAll('.keyframe-diamond').forEach(diamond=>{
   diamond.addEventListener('click',e=>{
    e.preventDefault();
@@ -457,15 +486,31 @@ for(let i=0;i<=tickCount;i++){
  el.addEventListener('pointerdown',e=>{
   if(e.target.closest('.trim-handle,.keyframe-diamond')) return;
   const clip=state.clips.find(c=>c.id===el.dataset.id); if(!clip)return;
+  if(e.ctrlKey||e.metaKey){toggleSelect(clip.id);return}
+  if(!isSel(clip.id))setSelection([clip.id]);
+  const group=selIds().length>1?selClips():null;
+  const groupStarts=group?new Map(group.map(c=>[c.id,c.start])):null;
   const x0=e.clientX, y0=e.clientY, start0=clip.start;
   let moved=false, saved=false;
-  const snapLock=createSnapLock(clip.id);
+  const snapLock=createSnapLock(group?new Set(group.map(c=>c.id)):clip.id);
   el.setPointerCapture(e.pointerId);
   const move=ev=>{
    const delta=(ev.clientX-x0)/pxPerSec();
    const verticalDelta=ev.clientY-y0;
    if(!moved && Math.abs(delta)<0.035 && Math.abs(verticalDelta)<8)return;
    if(!saved){snapshot();saved=true;} moved=true;
+   if(group){
+    const minStart=Math.min(...group.map(c=>groupStarts.get(c.id)));
+    const snapped=snapLock.snap(Math.max(0,start0+Math.max(-minStart,delta)),[0,clip.duration],ev.shiftKey);
+    $('#playhead').classList.toggle('snapped',snapped.snapped);
+    const d=Math.max(-minStart,snapped.time-start0);
+    group.forEach(c=>{
+     c.start=groupStarts.get(c.id)+d;
+     const node=document.querySelector('.clip[data-id="'+c.id+'"]');
+     if(node)node.style.left=(c.start*pxPerSec())+'px';
+    });
+    return;
+   }
    const rawProposed=Math.max(0,start0+delta);
    const snapResult=snapLock.snap(rawProposed,[0,clip.duration],ev.shiftKey);
    let proposed=Math.max(0,snapResult.time);
@@ -485,8 +530,8 @@ for(let i=0;i<=tickCount;i++){
   };
   const up=()=>{
    el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',up);$('#playhead').classList.remove('snapped');
-   if(moved){render();msg('Clip moved')}
-   else {state.selected=clip.id;renderInspector();$('#selection-label').textContent=clip.name;document.querySelectorAll('.clip').forEach(n=>n.classList.toggle('selected',n.dataset.id===clip.id))}
+   if(moved){render();msg(group?group.length+' clips moved':'Clip moved')}
+   else setSelection([clip.id]);
   };
   el.addEventListener('pointermove',move);el.addEventListener('pointerup',up,{once:true});
  });
@@ -541,7 +586,7 @@ document.querySelectorAll('[data-marker]').forEach(b=>b.onclick=()=>seek(state.m
 $('#duration-label').textContent=fmt(duration()).slice(3,8);const secInput=$('#playhead-seconds');if(secInput){secInput.max=String(Math.ceil(duration()));if(document.activeElement!==secInput)secInput.value=String(Math.floor(state.playhead))}}
 function renderInspector(){
  const c=state.clips.find(x=>x.id===state.selected);
- $('#selection-label').textContent=c?c.name:'No clip selected';
+ $('#selection-label').textContent=selIds().length>1?selIds().length+' clips selected':(c?c.name:'No clip selected');
  if(!c){
   $('#inspector-content').innerHTML='<div class="empty">Select a clip to inspect its properties.</div>';
   return;
@@ -2009,33 +2054,47 @@ function previewAtPlayhead(){
  );
 }
 function split(){
- let c=state.clips.find(x=>x.id===state.selected)||activeClip();
- if(!c||state.playhead<=c.start+.02||state.playhead>=c.start+c.duration-.02){
+ let targets=selClips();
+ if(!targets.length){const ac=activeClip();if(ac)targets=[ac]}
+ targets=targets.filter(c=>state.playhead>c.start+.02&&state.playhead<c.start+c.duration-.02);
+ if(!targets.length){
   msg('Place playhead inside a clip to split');return;
  }
  snapshot();
- const offset=state.playhead-c.start;
- const originalFrames=Array.isArray(c.keyframes)?c.keyframes:[];
- const right={
-  ...c,
-  id:crypto.randomUUID(),
-  start:state.playhead,
-  sourceIn:c.sourceIn+offset,
-  duration:c.start+c.duration-state.playhead,
-  keyframes:originalFrames
-   .filter(k=>Number(k.time)>=offset-.001)
-   .map(k=>({...k,time:Math.max(0,Number(k.time)-offset)}))
- };
- c.keyframes=originalFrames
-  .filter(k=>Number(k.time)<=offset+.001)
-  .map(k=>({...k}));
- c.duration=offset;
- state.clips.push(right);
- state.selected=right.id;
+ const rights=[];
+ for(const c of targets){
+  const offset=state.playhead-c.start;
+  const originalFrames=Array.isArray(c.keyframes)?c.keyframes:[];
+  const right={
+   ...c,
+   id:crypto.randomUUID(),
+   start:state.playhead,
+   sourceIn:c.sourceIn+offset,
+   duration:c.start+c.duration-state.playhead,
+   keyframes:originalFrames
+    .filter(k=>Number(k.time)>=offset-.001)
+    .map(k=>({...k,time:Math.max(0,Number(k.time)-offset)}))
+  };
+  c.keyframes=originalFrames
+   .filter(k=>Number(k.time)<=offset+.001)
+   .map(k=>({...k}));
+  c.duration=offset;
+  state.clips.push(right);
+  rights.push(right.id);
+ }
+ setSelection(rights);
  render();
- msg('Clip split');
+ msg(rights.length>1?rights.length+' clips split':'Clip split');
 }
-function deleteSelected(){if(!state.selected)return;snapshot();state.clips=state.clips.filter(c=>c.id!==state.selected);state.selected=null;render();msg('Clip deleted')}
+function deleteSelected(){
+ const ids=new Set(selIds());
+ if(!ids.size)return;
+ snapshot();
+ state.clips=state.clips.filter(c=>!ids.has(c.id));
+ setSelection([]);
+ render();
+ msg(ids.size>1?ids.size+' clips deleted':'Clip deleted');
+}
 function undo(){if(!state.history.length)return;state.future.push(JSON.stringify({clips:state.clips,media:state.media,tracks:state.tracks,markers:state.markers}));restore(state.history.pop());msg('Undo')}
 function redo(){if(!state.future.length)return;state.history.push(JSON.stringify({clips:state.clips,media:state.media,tracks:state.tracks,markers:state.markers}));restore(state.future.pop());msg('Redo')}
 async function save(){let data={format:'veggix-vegas',version:5,projectName:state.projectName,fps:Number($('#fps').value),resolution:$('#resolution').value,media:state.media,clips:state.clips,tracks:state.tracks,markers:state.markers};let p=await window.veggix.saveProject(data);if(p){state.projectName=p.split('/').pop();render();msg('Project saved')}}
@@ -2326,21 +2385,73 @@ function addTrack(type){
 }
 function addMarker(){snapshot();state.markers.push({time:state.playhead,name:`Marker ${state.markers.length+1}`});state.markers.sort((a,b)=>a.time-b.time);renderTimeline();msg('Marker added')}
 function duplicateSelected(){
- const c=state.clips.find(x=>x.id===state.selected);
- if(!c)return;
+ const sel=selClips();
+ if(!sel.length)return;
  snapshot();
- const copy={
+ const minStart=Math.min(...sel.map(c=>c.start));
+ const span=Math.max(...sel.map(c=>c.start+c.duration))-minStart;
+ const copies=sel.map(c=>({
   ...c,
   id:crypto.randomUUID(),
-  start:c.start+c.duration,
+  start:c.start+span,
   keyframes:Array.isArray(c.keyframes)?c.keyframes.map(k=>({...k})):[]
- };
- state.clips.push(copy);
- state.selected=copy.id;
+ }));
+ state.clips.push(...copies);
+ setSelection(copies.map(c=>c.id));
  render();
- msg('Clip duplicated');
+ msg(copies.length>1?copies.length+' clips duplicated':'Clip duplicated');
 }
-function rippleDelete(){const c=state.clips.find(x=>x.id===state.selected);if(!c)return;snapshot();const end=c.start+c.duration,delta=c.duration;state.clips=state.clips.filter(x=>x.id!==c.id).map(x=>x.start>=end?{...x,start:Math.max(0,x.start-delta)}:x);state.selected=null;render();msg('Ripple delete applied')}
+function rippleDelete(){
+ const sel=selClips();
+ if(!sel.length)return;
+ snapshot();
+ const ids=new Set(sel.map(c=>c.id));
+ // Overlapping selected clips (e.g. on different tracks) count as one gap.
+ const gaps=[];
+ sel.map(c=>[c.start,c.start+c.duration]).sort((x,y)=>x[0]-y[0]).forEach(([s,e])=>{
+  const last=gaps.at(-1);
+  if(last&&s<last[1]-1e-6)last[1]=Math.max(last[1],e);else gaps.push([s,e]);
+ });
+ let clips=state.clips.filter(c=>!ids.has(c.id));
+ for(const [s,e] of gaps.reverse()){
+  const d=e-s;
+  clips=clips.map(x=>x.start>=e-1e-6?{...x,start:Math.max(0,x.start-d)}:x);
+ }
+ state.clips=clips;
+ setSelection([]);
+ render();
+ msg(sel.length>1?'Ripple delete applied to '+sel.length+' clips':'Ripple delete applied');
+}
+// ---- Clipboard for clips (in-app): copy, cut and paste at the playhead, keeping relative offsets and tracks.
+let clipClipboard=null;
+function copySelected(){
+ const sel=selClips();
+ if(!sel.length){msg('Select clips to copy');return false}
+ const minStart=Math.min(...sel.map(c=>c.start));
+ clipClipboard=sel.map(c=>({clip:JSON.parse(JSON.stringify(c)),offset:c.start-minStart}));
+ msg(sel.length+' clip(s) copied');
+ return true;
+}
+function cutSelected(){if(copySelected())deleteSelected()}
+function pasteClips(){
+ if(!clipClipboard||!clipClipboard.length){msg('Clipboard is empty');return}
+ const created=[];
+ let skipped=0;
+ for(const {clip,offset} of clipClipboard){
+  const needsMedia=clip.type!=='color'&&clip.type!=='text';
+  if(needsMedia&&!state.media.some(m=>m.path===clip.mediaPath)){skipped++;continue}
+  const requiredType=clip.type==='audio'?'audio':clip.type==='text'?'text':'video';
+  let track=state.tracks.find(t=>t.id===clip.trackId&&t.type===requiredType)||state.tracks.find(t=>t.type===requiredType);
+  if(!track){skipped++;continue}
+  created.push({...JSON.parse(JSON.stringify(clip)),id:crypto.randomUUID(),trackId:track.id,start:state.playhead+offset});
+ }
+ if(!created.length){msg('Nothing to paste (media or tracks missing)');return}
+ snapshot();
+ state.clips.push(...created);
+ setSelection(created.map(c=>c.id));
+ render();
+ msg(created.length+' clip(s) pasted'+(skipped?' · '+skipped+' skipped':''));
+}
 let pendingDeleteTrackId=null;
 
 function closeDeleteTrackModal(){
@@ -2564,13 +2675,48 @@ document.addEventListener('keydown',e=>{
   return;
  }
  if(e.code==='Space'){e.preventDefault();togglePlay()}
- if(e.key.toLowerCase()==='s')split();
+ if(e.key.toLowerCase()==='s'&&!e.ctrlKey&&!e.metaKey)split();
  if(e.key==='Delete'||e.key==='Backspace')deleteSelected();
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='d'){e.preventDefault();duplicateSelected()}
- if(e.key.toLowerCase()==='m')addMarker();
+ if(e.key.toLowerCase()==='m'&&!e.ctrlKey&&!e.metaKey)addMarker();
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='c'){e.preventDefault();copySelected()}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='x'){e.preventDefault();cutSelected()}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='v'){e.preventDefault();pasteClips()}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='a'){e.preventDefault();selectAllClips()}
+ if(e.key==='Escape')setSelection([]);
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save()}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo()}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo()}
+});
+// Rubber-band selection: drag on an empty part of a track to select every clip the box touches (Ctrl adds).
+$('#tracks').addEventListener('pointerdown',e=>{
+ if(e.button!==0||!e.target.classList.contains('track-lane'))return;
+ e.preventDefault();
+ const additive=e.ctrlKey||e.metaKey;
+ const base=additive?selIds():[];
+ const x0=e.clientX,y0=e.clientY;
+ let box=null,active=false,lastKey='';
+ const move=ev=>{
+  if(!active&&Math.hypot(ev.clientX-x0,ev.clientY-y0)<4)return;
+  active=true;
+  if(!box){box=document.createElement('div');box.className='rubber-band';document.body.appendChild(box)}
+  const l=Math.min(x0,ev.clientX),t=Math.min(y0,ev.clientY),w=Math.abs(ev.clientX-x0),h=Math.abs(ev.clientY-y0);
+  box.style.left=l+'px';box.style.top=t+'px';box.style.width=w+'px';box.style.height=h+'px';
+  const hit=[...document.querySelectorAll('#tracks .clip')].filter(n=>{
+   const r=n.getBoundingClientRect();
+   return r.right>l&&r.left<l+w&&r.bottom>t&&r.top<t+h;
+  }).map(n=>n.dataset.id);
+  const ids=[...base,...hit];
+  const key=ids.join('|');
+  if(key!==lastKey){lastKey=key;setSelection(ids)}
+ };
+ const up=()=>{
+  document.removeEventListener('pointermove',move);
+  if(box)box.remove();
+  if(!active&&!additive)setSelection([]);
+ };
+ document.addEventListener('pointermove',move);
+ document.addEventListener('pointerup',up,{once:true});
 });
 render();
 // Prosleđuje greške iz prozora u log fajl (userData/logs/veggix.log).

@@ -846,3 +846,13 @@
   white-space: nowrap;
 }
 .tool-check input { accent-color: var(--accent); }
+
+
+/* Rubber-band (box) selection on the timeline. */
+.rubber-band {
+  position: fixed;
+  z-index: 50;
+  border: 1px solid #e5a22d;
+  background: rgba(229, 162, 45, 0.16);
+  pointer-events: none;
+}

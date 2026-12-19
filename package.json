@@ -13,7 +13,8 @@
     "dist:deb": "electron-builder --linux deb",
     "dist:appimage": "electron-builder --linux AppImage",
     "dist:linux": "electron-builder --linux deb AppImage",
-    "test": "for t in tests/*.test.js; do node \"$t\" || exit 1; done"
+    "test": "for t in tests/*.test.js; do node \"$t\" || exit 1; done",
+    "test:ui": "electron --no-sandbox scripts/ui-test-timeline.js"
   },
   "devDependencies": {
     "electron": "^45.5.0",

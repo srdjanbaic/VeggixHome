@@ -11,6 +11,8 @@ Designed for Linux, it provides a timeline-based editing workflow for video, aud
 ### Timeline and editing
 - Multi-track video, audio, image, color and text layers.
 - Clip selection, positioning, trimming, splitting and duplication.
+- Multi-selection: Ctrl+click or drag a box on empty track space; move, delete, ripple delete, split and duplicate several clips at once.
+- Copy, cut and paste clips (Ctrl+C / Ctrl+X / Ctrl+V) at the playhead, keeping relative timing and tracks. Ctrl+A selects all.
 - Track ordering and track management.
 - Undo and redo.
 - Timeline markers.
