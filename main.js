@@ -312,6 +312,14 @@ function runFfmpeg(args, { lowPriority = false } = {}) {
   });
 }
 
+// Kratak pregled klipova za log: odmah se vidi da li su speed/reverse stigli do renderera.
+function describeClips(clips) {
+  return (Array.isArray(clips) ? clips : []).map(c =>
+    `${c.type}[track ${c.trackId}] start=${Number(c.start).toFixed(2)} dur=${Number(c.duration).toFixed(2)} ` +
+    `in=${Number(c.sourceIn || 0).toFixed(2)} speed=${c.speed === undefined ? 'unset' : c.speed} reverse=${Boolean(c.reverse)}`
+  ).join(' | ');
+}
+
 function validMediaFile(filePath) {
   if (typeof filePath !== 'string' || !filePath.trim()) return null;
   try {
@@ -464,6 +472,7 @@ async function executeMltRender(options, progressChannel = 'render:progress') {
     fps: options.fps,
     resolution: options.resolution
   };
+  logger.info(`MLT export, clips: ${describeClips(options.clips)}`);
   const normalized = normalizeProject(projectOptions);
   if (!normalized.clips.some(clip => clip.kind === 'video')) {
     throw new Error('MLT export requires at least one video, image, or color clip.');
@@ -1109,6 +1118,8 @@ async function executeRender(options, progressChannel = 'render:progress') {
   }
 
   args.push('-r', String(fps), '-t', String(totalDuration));
+  logger.info(`FFmpeg export, clips: ${describeClips(options.clips)}`);
+  logger.info(`FFmpeg filter graph: ${graph.join(';').slice(0, 6000)}`);
 
   const extension = path.extname(outputPath).toLowerCase();
 

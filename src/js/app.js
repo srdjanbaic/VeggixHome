@@ -730,6 +730,7 @@ function renderInspector(){
    c.duration=Math.max(.05,c.duration*old/n);
    endEdit();refreshTimeline();renderInspector();
    msg('Speed '+n+'×');
+   try{window.veggix.log('info','Speed set to '+n+' on clip '+c.name+', duration now '+c.duration.toFixed(2)+' s')}catch(_){}
   });
  }
  const reverseInput=$('#p-reverse');
