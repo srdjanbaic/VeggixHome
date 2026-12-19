@@ -44,9 +44,9 @@ jobs:
         run: xvfb-run -a npm run test:ui
 
       - name: Build packages
-        run: npm run dist:linux
-        env:
-          GH_TOKEN: ""          # build only; publishing is done by the next step
+        # On a tag build electron-builder would try to publish by itself and fail
+        # without a token; --publish never builds only, the release step below uploads.
+        run: npm run dist:linux -- --publish never
 
       - name: Checksums
         run: cd dist && sha256sum *.deb *.AppImage > SHA256SUMS.txt
