@@ -9,7 +9,6 @@ Designed for Linux, it provides a timeline-based editing workflow for video, aud
 ## Video tutorials
 
 - [Part 1 – Quick start: import, timeline, effects, export](https://www.youtube.com/watch?v=QzfLZBCGmhU)
-- [Part 2 – Shortcuts, picture in picture, keyframes, export presets](https://www.youtube.com/watch?v=9odu0fB6XAM)
 
 ## What's new in 0.9.0
 
