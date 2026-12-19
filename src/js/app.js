@@ -90,7 +90,7 @@ const fmt=t=>{t=Math.max(0,t||0);let h=Math.floor(t/3600),m=Math.floor(t%3600/60
 const duration=()=>Math.max(0,...state.clips.map(c=>c.start+c.duration));
 const timelineEnd=()=>Math.max(0,duration());
 function snapshot(){state.history.push(JSON.stringify({clips:state.clips,media:state.media,tracks:state.tracks,markers:state.markers}));if(state.history.length>60)state.history.shift();state.future=[]}
-function restore(raw){const d=JSON.parse(raw);state.clips=d.clips;state.media=d.media;state.tracks=d.tracks;state.markers=d.markers||state.markers;state.selected=null;render()}
+function restore(raw){const d=JSON.parse(raw);state.clips=d.clips;state.media=d.media;state.tracks=d.tracks;state.markers=d.markers||state.markers;state.selected=null;render();previewAtPlayhead()}
 function msg(s){$('#footer-message').textContent=s}
 // ---- Multi-selection: state.selected is the primary clip, state.selection holds all selected ids.
 // The list is only valid while it contains state.selected, so any code that sets state.selected alone
