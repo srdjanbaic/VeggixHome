@@ -1,7 +1,7 @@
 {
   "name": "veggix-vegas",
-  "version": "0.8.0",
-  "description": "Veggix Home 0.8.0 - Quality & Editing Improvements",
+  "version": "0.9.0",
+  "description": "Veggix Home - video editor for Linux (MLT + FFmpeg)",
   "main": "main.js",
   "author": {
     "name": "Veggix Home",
@@ -36,7 +36,8 @@
       "!**/*.bak-*",
       "!**/*.before-*",
       "!**/preview-backup*/**",
-      "build/icons/png/**/*"
+      "build/icons/png/**/*",
+      "!.github/**"
     ],
     "linux": {
       "category": "AudioVideo",
@@ -49,7 +50,22 @@
       "maintainer": "Veggix Home Maintainer <baic.srdjan24@gmail.com>",
       "syncDesktopName": true
     },
-    "artifactName": "${productName}-${version}-${arch}.${ext}"
+    "artifactName": "Veggix-Home-${version}-${arch}.${ext}",
+    "deb": {
+      "depends": [
+        "ffmpeg",
+        "melt",
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0"
+      ]
+    }
   },
   "homepage": "https://github.com/srdjanbaic/VeggixHome",
   "desktopName": "Veggix Home"

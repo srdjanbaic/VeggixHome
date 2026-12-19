@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install system tools used by the tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg melt xvfb
+
+      - run: npm ci
+
+      - name: Unit tests
+        run: npm test
+
+      - name: UI and render tests
+        run: xvfb-run -a npm run test:ui

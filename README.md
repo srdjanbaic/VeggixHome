@@ -1,4 +1,4 @@
-# Veggix Home 0.8.0
+# Veggix Home 0.9.0
 
 **Quality & Editing Improvements Edition**
 
@@ -61,7 +61,7 @@ Designed for Linux, it provides a timeline-based editing workflow for video, aud
 
 ## Rendering engines
 
-Veggix Home 0.8.0 provides two rendering options.
+Veggix Home 0.9.0 provides two rendering options.
 
 ### MLT — Recommended
 
@@ -107,14 +107,14 @@ The MLT renderer uses CPU-based filters and compositing. VAAPI hardware encoding
 
 Download the latest release:
 
-https://github.com/srdjanbaic/VeggixHome/releases/tag/v0.8.0
+https://github.com/srdjanbaic/VeggixHome/releases/tag/v0.9.0
 
 ### Debian package
 
 Install the `.deb` package:
 
 ```bash
-sudo apt install "./Veggix Home-0.8.0-amd64.deb"
+sudo apt install "./Veggix-Home-0.9.0-amd64.deb"
 ```
 
 ### AppImage
@@ -122,8 +122,8 @@ sudo apt install "./Veggix Home-0.8.0-amd64.deb"
 Make the AppImage executable and launch it:
 
 ```bash
-chmod +x "Veggix Home-0.8.0-x86_64.AppImage"
-./"Veggix Home-0.8.0-x86_64.AppImage"
+chmod +x "Veggix-Home-0.9.0-x86_64.AppImage"
+./"Veggix-Home-0.9.0-x86_64.AppImage"
 ```
 
 If AppImage reports a missing FUSE library on Debian, install:
@@ -236,12 +236,20 @@ node --check src/engine/mlt-adapter.js
 
 ## Checksums
 
-SHA256 checksums for the 0.8.0 release packages are provided in:
+SHA256 checksums for the 0.9.0 release packages are provided in:
 
-`SHA256SUMS-0.8.0.txt`
+`SHA256SUMS.txt`
 
 Verify downloaded files against these checksums before installation.
 
 ## License
 
 ISC
+
+## Releases
+
+Pushing a tag such as `v0.9.0` (it must match `version` in `package.json`) runs the **Release** workflow on GitHub Actions: it runs all tests, builds the `.deb` and AppImage packages and attaches them, with SHA-256 checksums, to a GitHub Release. The `.deb` depends on `ffmpeg` and `melt`, which `apt` installs automatically. Every push to `main` and every pull request runs the **CI** workflow (unit tests and UI/render tests).
+
+```bash
+git tag v0.9.0 && git push origin v0.9.0
+```
