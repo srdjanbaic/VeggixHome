@@ -9,6 +9,9 @@ const { createLogger } = require('./src/engine/logger');
 const { saveProjectFile, loadProjectFile } = require('./src/engine/project-format');
 const { clipSpeed, isSpeedChanged, audioSpeedFilters, MAX_REVERSE_SECONDS } = require('./src/engine/clip-speed');
 const { hasTransform, ffmpegContentFilters } = require('./src/engine/clip-transform');
+const {
+  GIF_MAX_SECONDS, clampGifFps, visualTimelineEnd, buildAudioExport, buildGifArgs
+} = require('./src/engine/export-modes');
 const { cacheKey: mediaCacheKey, createMediaCache, createQueue } = require('./src/engine/media-cache');
 
 let win;
@@ -1157,7 +1160,7 @@ async function executeRender(options, progressChannel = 'render:progress') {
     args.push(
       '-c:v', 'libx264',
       '-preset', 'medium',
-      '-crf', '20',
+      '-crf', String(Math.min(35, Math.max(14, Math.round(Number(options.crf) || 20)))),
       '-pix_fmt', 'yuv420p'
     );
 
@@ -1233,7 +1236,100 @@ async function executeRender(options, progressChannel = 'render:progress') {
   });
 }
 
+// --------------------------------------------------
+// EXPORT PRESETS: audio only and animated GIF (video presets reuse the normal renderers)
+// --------------------------------------------------
+
+function secondsOf(timeText) {
+  const m = String(timeText).match(/(\d+):(\d{2}):(\d{2}(?:\.\d+)?)/);
+  return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : 0;
+}
+
+// Pokreće jedan FFmpeg posao; deli activeRender sa ostalim izvozima, pa radi i "Stop render".
+function runRenderJob(args, { progressChannel, totalSeconds = 0 }) {
+  return new Promise((resolve, reject) => {
+    const proc = spawn('ffmpeg', args);
+    activeRender = proc;
+    let errorOutput = '';
+
+    proc.stderr.on('data', chunk => {
+      errorOutput = (errorOutput + chunk).slice(-16000);
+      const times = errorOutput.match(/time=(\d{2}:\d{2}:\d{2}\.\d+)/g);
+      if (times && win && !win.isDestroyed()) {
+        const time = times[times.length - 1].slice(5);
+        const payload = { time };
+        if (totalSeconds > 0) payload.percent = Math.min(99, Math.round(secondsOf(time) / totalSeconds * 100));
+        win.webContents.send(progressChannel, payload);
+      }
+    });
+    proc.on('error', error => {
+      if (activeRender === proc) activeRender = null;
+      reject(new Error(`Unable to start FFmpeg: ${error.message}. Proveri instalaciju komandom: sudo apt install ffmpeg`));
+    });
+    proc.on('close', code => {
+      if (activeRender === proc) activeRender = null;
+      if (code === 0) resolve();
+      else reject(new Error(errorOutput.slice(-2500) || `FFmpeg exited with code ${code}`));
+    });
+  });
+}
+
+async function executeAudioRender(options, progressChannel) {
+  if (activeRender) throw new Error('Render is already running.');
+  if (!options.outputPath) throw new Error('No output location was selected.');
+
+  const videoAudio = new Map();
+  for (const clip of Array.isArray(options.clips) ? options.clips : []) {
+    if (clip && clip.type === 'video' && clip.mediaPath && !videoAudio.has(clip.mediaPath) && fs.existsSync(clip.mediaPath)) {
+      videoAudio.set(clip.mediaPath, await probeAudioStream(clip.mediaPath));
+    }
+  }
+
+  const job = buildAudioExport(options, file => videoAudio.get(file) === true, file => fs.existsSync(file));
+  logger.info(`Audio export: ${job.sourceCount} source(s), ${job.total.toFixed(2)} s -> ${options.outputPath}`);
+  logger.info(`Audio filter graph: ${job.graph.join(';').slice(0, 4000)}`);
+
+  try { fs.rmSync(options.outputPath, { force: true }); } catch {}
+  await runRenderJob(job.args, { progressChannel, totalSeconds: job.total });
+  return { success: true, outputPath: options.outputPath, renderer: 'ffmpeg', warnings: [] };
+}
+
+async function executeGifRender(options, progressChannel) {
+  if (activeRender) throw new Error('Render is already running.');
+  const outputPath = options.outputPath;
+  if (!outputPath) throw new Error('No output location was selected.');
+  if (path.extname(outputPath).toLowerCase() !== '.gif') {
+    throw new Error('GIF export needs an output file ending in .gif.');
+  }
+
+  const total = visualTimelineEnd(options.clips);
+  if (total > GIF_MAX_SECONDS + 1e-6) {
+    throw new Error(
+      `GIF export is limited to ${GIF_MAX_SECONDS} seconds (the timeline is ${total.toFixed(1)} s). ` +
+      'Shorten the timeline or export a video instead.'
+    );
+  }
+
+  // 1) Video u veličini GIF-a (brzo, jer je rezolucija mala), 2) pretvaranje sa optimalnom paletom boja.
+  const temp = path.join(os.tmpdir(), `veggix-gif-${process.pid}-${Date.now()}.mp4`);
+  try {
+    await executeRender({ ...options, outputPath: temp, renderer: 'ffmpeg', crf: 18 }, progressChannel);
+    logger.info(`GIF export: intermediate ready, converting at ${clampGifFps(options.gifFps)} fps -> ${outputPath}`);
+    try { fs.rmSync(outputPath, { force: true }); } catch {}
+    await runRenderJob(buildGifArgs(temp, outputPath, options.gifFps, total), { progressChannel, totalSeconds: total });
+  } finally {
+    try { fs.rmSync(temp, { force: true }); } catch {}
+  }
+  return { success: true, outputPath, renderer: 'ffmpeg', warnings: [] };
+}
+
 ipcMain.handle('render:start', async (_event, options) => {
+  if (options && options.mode === 'audio') {
+    return executeAudioRender(options, 'render:progress');
+  }
+  if (options && options.mode === 'gif') {
+    return executeGifRender(options, 'render:progress');
+  }
   if (options && options.renderer === 'mlt') {
     return executeMltRender(options, 'render:progress');
   }
@@ -1274,11 +1370,16 @@ app.on('before-quit', () => {
 ipcMain.handle('render:choose-path', async (_e, suggestedName) => {
   const extension = path.extname(String(suggestedName)).toLowerCase();
 
-  const filters = extension === '.webm'
-    ? [{ name: 'WebM video', extensions: ['webm'] }]
-    : extension === '.mkv'
-      ? [{ name: 'Matroska video', extensions: ['mkv'] }]
-      : [{ name: 'MP4 video', extensions: ['mp4'] }];
+  const filterByExtension = {
+    '.webm': { name: 'WebM video', extensions: ['webm'] },
+    '.mkv': { name: 'Matroska video', extensions: ['mkv'] },
+    '.mp3': { name: 'MP3 audio', extensions: ['mp3'] },
+    '.m4a': { name: 'M4A audio', extensions: ['m4a'] },
+    '.wav': { name: 'WAV audio', extensions: ['wav'] },
+    '.flac': { name: 'FLAC audio', extensions: ['flac'] },
+    '.gif': { name: 'Animated GIF', extensions: ['gif'] }
+  };
+  const filters = [filterByExtension[extension] || { name: 'MP4 video', extensions: ['mp4'] }];
 
   const result = await dialog.showSaveDialog(win, {
     defaultPath: suggestedName,

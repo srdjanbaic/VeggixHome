@@ -63,6 +63,7 @@
 </div>
 <div id="render-modal" class="modal hidden"><div class="modal-card"><div class="modal-title"><b>RENDER / EXPORT</b><button id="render-close">×</button></div>
 <p class="modal-note">Video clips are exported in timeline order. Audio clips are mixed according to their timeline positions. MLT is the default renderer. Unsupported project features will safely stop MLT export. FFmpeg is available as an alternative.</p><div id="render-project-info" class="render-project-info">Project output: 1920 × 1080 · 25 FPS</div>
+<label>Preset<select id="render-preset"></select></label><div id="render-preset-note" class="render-preset-note"></div>
 <label>Render engine<select id="render-engine"><option value="mlt" selected>MLT · MP4 / H.264</option><option value="ffmpeg">FFmpeg · Alternative</option></select></label>
 <label id="render-quality-label">MLT quality<select id="render-quality">
 <option value="balanced" selected>Balanced · Recommended (x264 CRF 20)</option>

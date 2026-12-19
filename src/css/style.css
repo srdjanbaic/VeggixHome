@@ -864,3 +864,6 @@
   font-size: 11px;
   line-height: 1.4;
 }
+
+.render-preset-note{margin:-6px 0 6px;font-size:11px;line-height:1.5;color:#9ba4af}
+.render-preset-note.warn{color:#e5a22d}

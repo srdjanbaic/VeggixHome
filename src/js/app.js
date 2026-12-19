@@ -2643,12 +2643,152 @@ $('#tracks').addEventListener('contextmenu',e=>{
 let renderBusy=false;
 let renderStarting=false;
 
-function updateRenderQualityVisibility(){
- const label=$('#render-quality-label');
- if(label) label.hidden=$('#render-engine').value!=='mlt';
+// ---- Export presets -------------------------------------------------------
+// kind: video (MP4/MKV/WebM), audio (samo zvuk), gif (animirani GIF).
+const RENDER_PRESETS=[
+ {id:'custom',label:'Custom · project settings',kind:'video',formats:['mp4','mkv','webm'],note:'Koristi rezoluciju i FPS projekta.'},
+ {id:'youtube',label:'YouTube 1080p · MP4',kind:'video',formats:['mp4'],shortSide:1080,crf:18,quality:'high',note:'Kraća strana 1080 px, visok kvalitet (CRF 18). Proporcije projekta se zadržavaju.'},
+ {id:'web720',label:'Web 720p · small MP4',kind:'video',formats:['mp4'],shortSide:720,crf:24,quality:'balanced',note:'Kraća strana 720 px, manji fajl (CRF 24) – za slanje i web.'},
+ {id:'vertical',label:'Vertical 1080×1920 · TikTok / Reels / Shorts',kind:'video',formats:['mp4'],size:[1080,1920],crf:20,quality:'balanced',note:'Fiksno 1080×1920.'},
+ {id:'square',label:'Square 1080×1080 · MP4',kind:'video',formats:['mp4'],size:[1080,1080],crf:20,quality:'balanced',note:'Fiksno 1080×1080.'},
+ {id:'mp3',label:'Audio only · MP3 192 kbps',kind:'audio',formats:['mp3'],note:'Samo zvuk (svi audio klipovi i zvuk iz video klipova).'},
+ {id:'wav',label:'Audio only · WAV (lossless)',kind:'audio',formats:['wav'],note:'Samo zvuk, bez gubitka kvaliteta (veliki fajl).'},
+ {id:'gif',label:'Animated GIF · 480 px, 15 FPS',kind:'gif',formats:['gif'],longEdge:480,gifFps:15,note:'Najviše 60 s, bez zvuka.'}
+];
+const FORMAT_LABELS={mp4:'MP4 · H.264 / AAC',mkv:'MKV · H.264 / AAC',webm:'WebM · VP9 / Opus',mp3:'MP3 · 192 kbps',wav:'WAV · PCM 16-bit',gif:'GIF · animated'};
+let engineBeforePreset=null;
+
+function renderPresetById(id){return RENDER_PRESETS.find(p=>p.id===id)||RENDER_PRESETS[0]}
+function currentRenderPreset(){return renderPresetById($('#render-preset').value)}
+function parseResolution(text){
+ const m=String(text||'').match(/^\s*(\d+)\s*[×x]\s*(\d+)\s*$/i);
+ return m?{w:Number(m[1]),h:Number(m[2])}:{w:1920,h:1080};
+}
+function evenInt(n){return Math.max(16,Math.round(n/2)*2)}
+// Izlazna veličina za preset; custom = rezolucija projekta.
+function presetResolution(preset,projW,projH){
+ if(preset.size)return{w:preset.size[0],h:preset.size[1]};
+ if(preset.shortSide){
+  const s=preset.shortSide/Math.min(projW,projH);
+  return{w:evenInt(projW*s),h:evenInt(projH*s)};
+ }
+ if(preset.longEdge){
+  const s=preset.longEdge/Math.max(projW,projH);
+  return{w:evenInt(projW*s),h:evenInt(projH*s)};
+ }
+ return{w:projW,h:projH};
 }
 
+function initRenderPresets(){
+ const sel=$('#render-preset');
+ if(!sel||sel.options.length)return;
+ for(const p of RENDER_PRESETS){
+  const o=document.createElement('option');
+  o.value=p.id;o.textContent=p.label;sel.appendChild(o);
+ }
+}
+
+function timelineSeconds(){
+ let end=0;
+ for(const c of state.clips){
+  if(c.type==='audio')continue;
+  end=Math.max(end,(Number(c.start)||0)+(Number(c.duration)||0));
+ }
+ return end;
+}
+
+function updateRenderQualityVisibility(){
+ const label=$('#render-quality-label');
+ const preset=currentRenderPreset();
+ if(label)label.hidden=$('#render-engine').value!=='mlt'||preset.kind!=='video'||!!preset.quality;
+}
+
+function applyRenderPreset(){
+ const preset=currentRenderPreset();
+ const engine=$('#render-engine');
+ const format=$('#render-format');
+ const previous=format.value;
+ format.innerHTML='';
+ for(const f of preset.formats){
+  const o=document.createElement('option');
+  o.value=f;o.textContent=FORMAT_LABELS[f]||f;format.appendChild(o);
+ }
+ if(preset.formats.includes(previous))format.value=previous;
+ format.disabled=preset.formats.length<2;
+
+ if(preset.kind==='video'){
+  if(engineBeforePreset!==null){engine.value=engineBeforePreset;engineBeforePreset=null}
+  engine.disabled=false;
+ }else{
+  if(engineBeforePreset===null)engineBeforePreset=engine.value;
+  engine.value='ffmpeg';
+  engine.disabled=true;
+ }
+ updateRenderQualityVisibility();
+ refreshRenderPresetNote();
+}
+
+function refreshRenderPresetNote(){
+ const preset=currentRenderPreset();
+ const proj=parseResolution($('#resolution').value);
+ const out=presetResolution(preset,proj.w,proj.h);
+ let text=preset.note||'';
+ let warn=false;
+ if(preset.kind!=='audio'&&preset.id!=='custom')text+=` Izlaz: ${out.w} × ${out.h}.`;
+ if(preset.id==='vertical'&&proj.w>proj.h){
+  text+=' Projekat je landscape – video će dobiti crne trake. Za pun vertikalni kadar postavi rezoluciju projekta na 1080 × 1920.';
+  warn=true;
+ }
+ if(preset.kind==='gif'&&timelineSeconds()>60){
+  text+=` Timeline je ${timelineSeconds().toFixed(1)} s, a GIF je ograničen na 60 s.`;
+  warn=true;
+ }
+ const note=$('#render-preset-note');
+ note.textContent=text;
+ note.classList.toggle('warn',warn);
+}
+
+$('#render-preset').addEventListener('change',applyRenderPreset);
 $('#render-engine').addEventListener('change',updateRenderQualityVisibility);
+
+// Tekst klipovi imaju veličine u pikselima projekta; pri drugoj izlaznoj rezoluciji se skaliraju.
+function clipsForOutput(clips,ratio,renderer){
+ if(Math.abs(ratio-1)<1e-6)return clips;
+ return clips.map(c=>{
+  if(c.type!=='text')return c;
+  const copy={...c};
+  if(Number.isFinite(Number(c.fontSize)))copy.fontSize=Math.max(1,Math.round(Number(c.fontSize)*ratio));
+  if(Number.isFinite(Number(c.outlineWidth))){
+   let w=Math.round(Number(c.outlineWidth)*ratio*10)/10;
+   // MLT qtext ograničava outline na 3 px: ne dozvoli da skaliranje samo napravi upozorenje koje blokira izvoz.
+   if(renderer==='mlt'&&Number(c.outlineWidth)<=3)w=Math.min(w,3);
+   copy.outlineWidth=w;
+  }
+  return copy;
+ });
+}
+
+// Tačno ono što UI šalje main procesu (koristi se i u testovima).
+function buildRenderRequest(filePath){
+ const preset=currentRenderPreset();
+ const proj=parseResolution($('#resolution').value);
+ const out=presetResolution(preset,proj.w,proj.h);
+ const ratio=Math.min(out.w/proj.w,out.h/proj.h);
+ const kind=preset.kind;
+ return{
+  mode:kind==='video'?'video':kind,
+  outputPath:filePath,
+  renderer:kind==='video'?$('#render-engine').value:'ffmpeg',
+  renderQuality:preset.quality||$('#render-quality').value,
+  crf:preset.crf,
+  gifFps:preset.gifFps,
+  projectName:state.projectName,
+  clips:clipsForOutput(state.clips,ratio,kind==='video'?$('#render-engine').value:'ffmpeg'),
+  tracks:state.tracks,
+  fps:Number($('#fps').value),
+  resolution:`${out.w} × ${out.h}`
+ };
+}
 
 function resetRenderButton(){
  renderBusy=false;
@@ -2659,11 +2799,12 @@ function resetRenderButton(){
 }
 
 function openRender(){
+ initRenderPresets();
  const resolution=$('#resolution').value;
  const fps=Number($('#fps').value);
  $('#render-project-info').textContent='Project output: '+resolution+' · '+fps+' FPS';
  $('#render-modal').classList.remove('hidden');
- updateRenderQualityVisibility();
+ applyRenderPreset();
  $('#render-status').textContent='Ready to render';
  $('#render-progress-bar').style.width='0%';
  $('#render-start').disabled=false;
@@ -2684,8 +2825,8 @@ $('#render-start').onclick=async()=>{
 
  try{
   const format=$('#render-format').value;
-  const renderer=$('#render-engine').value;
-  if(renderer==='mlt'&&format!=='mp4'){
+  const preset=currentRenderPreset();
+  if(preset.kind==='video'&&$('#render-engine').value==='mlt'&&format!=='mp4'){
    throw new Error('The MLT renderer currently supports MP4 only. Select MP4 or switch to the FFmpeg renderer.');
   }
   const selection=await window.veggix.chooseRenderPath(`${$('#render-name').value||'Veggix-Export'}.${format}`);
@@ -2701,16 +2842,7 @@ $('#render-start').onclick=async()=>{
   $('#render-cancel').textContent='Stop render';
   $('#render-status').textContent='Rendering…';
 
-  const result=await window.veggix.renderProject({
-   outputPath:filePath,
-   renderer:$('#render-engine').value,
-   renderQuality:$('#render-quality').value,
-   projectName:state.projectName,
-   clips:state.clips,
-   tracks:state.tracks,
-   fps:Number($('#fps').value),
-   resolution:$('#resolution').value
-  });
+  const result=await window.veggix.renderProject(buildRenderRequest(filePath));
 
   $('#render-progress-bar').style.width='100%';
   $('#render-status').textContent=`Completed: ${result.outputPath}`;
