@@ -1,6 +1,6 @@
-# Veggix Home 0.9.0
+# Veggix Home 0.9.1
 
-**Version 0.9.0** — multi-select, clip speed and transform, export presets, media cache and proxy preview. See the [changelog](CHANGELOG.md).
+**Version 0.9.1** — English-only interface messages and a corrected version label; 0.9.0 added multi-select, clip speed and transform, export presets, media cache and proxy preview. See the [changelog](CHANGELOG.md).
 
 Veggix Home is a multi-track desktop video editor built with Electron, JavaScript, MLT and FFmpeg.
 
@@ -139,14 +139,14 @@ Open **Render / Export** and choose a preset:
 
 Download the latest release:
 
-https://github.com/srdjanbaic/VeggixHome/releases/tag/v0.9.0
+https://github.com/srdjanbaic/VeggixHome/releases/tag/v0.9.1
 
 ### Debian package
 
 Install the `.deb` package:
 
 ```bash
-sudo apt install "./Veggix-Home-0.9.0-amd64.deb"
+sudo apt install "./Veggix-Home-0.9.1-amd64.deb"
 ```
 
 ### AppImage
@@ -154,8 +154,8 @@ sudo apt install "./Veggix-Home-0.9.0-amd64.deb"
 Make the AppImage executable and launch it:
 
 ```bash
-chmod +x "Veggix-Home-0.9.0-x86_64.AppImage"
-./"Veggix-Home-0.9.0-x86_64.AppImage"
+chmod +x "Veggix-Home-0.9.1-x86_64.AppImage"
+./"Veggix-Home-0.9.1-x86_64.AppImage"
 ```
 
 If AppImage reports a missing FUSE library on Debian, install:
@@ -273,15 +273,15 @@ node --check src/engine/mlt-adapter.js
 
 ## Releases
 
-Pushing a tag such as `v0.9.0` (it must match `version` in `package.json`) runs the **Release** workflow on GitHub Actions: it runs all tests, builds the `.deb` and AppImage packages and attaches them, with SHA-256 checksums, to a GitHub Release. The `.deb` depends on `ffmpeg` and `melt`, which `apt` installs automatically. Every push to `main` and every pull request runs the **CI** workflow (unit tests and UI/render tests).
+Pushing a tag such as `v0.9.1` (it must match `version` in `package.json`) runs the **Release** workflow on GitHub Actions: it runs all tests, builds the `.deb` and AppImage packages and attaches them, with SHA-256 checksums, to a GitHub Release. The `.deb` depends on `ffmpeg` and `melt`, which `apt` installs automatically. Every push to `main` and every pull request runs the **CI** workflow (unit tests and UI/render tests).
 
 ```bash
-git tag v0.9.0 && git push origin v0.9.0
+git tag v0.9.1 && git push origin v0.9.1
 ```
 
 ## Checksums
 
-SHA256 checksums for the 0.9.0 release packages are provided in:
+SHA256 checksums for the 0.9.1 release packages are provided in:
 
 `SHA256SUMS.txt`
 

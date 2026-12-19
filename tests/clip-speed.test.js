@@ -37,9 +37,9 @@ const base = {
   tracks: [{ id: 0, name: 'V1', type: 'video' }],
   clips: [{ id: 'a', type: 'video', mediaPath: '/x.mp4', trackId: 0, start: 0, duration: 2, sourceIn: 0 }]
 };
-assert.strictEqual(normalizeProject(base).warnings.filter(w => /brzine|reverse/.test(w)).length, 0);
+assert.strictEqual(normalizeProject(base).warnings.filter(w => /speed|reverse/.test(w)).length, 0);
 const fast = normalizeProject({ ...base, clips: [{ ...base.clips[0], speed: 2 }] });
-assert.ok(fast.warnings.some(w => /MLT/.test(w) && /brzine/.test(w)), JSON.stringify(fast.warnings));
+assert.ok(fast.warnings.some(w => /MLT/.test(w) && /speed/.test(w)), JSON.stringify(fast.warnings));
 const rev = normalizeProject({ ...base, clips: [{ ...base.clips[0], reverse: true }] });
 assert.ok(rev.warnings.some(w => /reverse/.test(w)));
 

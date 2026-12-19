@@ -77,7 +77,7 @@ assert.equal(normalized.totalFrames, 150);
 assert.equal(normalized.tracks[0].lanes.length, 2);
 assert.equal(normalized.clips[0].transitionOutFrames, 25);
 assert.equal(normalized.clips[1].transitionInFrames, 25);
-assert.ok(normalized.warnings.some(w => w.includes('senka teksta')));
+assert.ok(normalized.warnings.some(w => w.includes('text shadow')));
 
 const video = normalized.clips.find(c => c.id === 'v1');
 const audio = normalized.clips.find(c => c.id === 'a1');
@@ -131,10 +131,10 @@ const dissolve = normalizeProject({
     { id: 'd2', type: 'color', trackId: 0, mediaPath: 'color:black', start: 1, duration: 2, transition: 'dissolve' }
   ]
 });
-assert.ok(dissolve.warnings.some(w => w.includes('linearni crossfade')));
+assert.ok(dissolve.warnings.some(w => w.includes('linear crossfade')));
 
 assert.throws(() => normalizeProject({ fps: 0, clips: [] }), /FPS/);
-assert.throws(() => normalizeProject({ fps: 25, resolution: { width: 0, height: 10 }, clips: [] }), /rezolucija/i);
+assert.throws(() => normalizeProject({ fps: 25, resolution: { width: 0, height: 10 }, clips: [] }), /resolution/i);
 assert.throws(() => normalizeProject({
   fps: 25,
   clips: [{ id: 'bad', type: 'video', trackId: 0, start: 0, duration: 1 }]

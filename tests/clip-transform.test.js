@@ -58,7 +58,7 @@ const base = {
 const warn = c => normalizeProject({ ...base, clips: [{ ...base.clips[0], ...c }] }).warnings;
 assert.strictEqual(warn({}).length, 0);
 assert.ok(warn({ cropLeft: 10 }).some(w => /crop/.test(w)));
-assert.ok(warn({ scaleX: 1, scaleY: 0.5 }).some(w => /skala/.test(w)));
+assert.ok(warn({ scaleX: 1, scaleY: 0.5 }).some(w => /scale/.test(w)));
 assert.strictEqual(warn({ scaleX: 0.5, scaleY: 0.5, rotation: 30, flipH: true, positionX: 70 }).length, 0);
 
 const xml = generateMltXml({ ...base, clips: [{ ...base.clips[0], rotation: 30, flipH: true, flipV: true, scaleX: 0.5, scaleY: 0.5, positionX: 70 }] });

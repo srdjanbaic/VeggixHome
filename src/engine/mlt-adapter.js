@@ -99,12 +99,12 @@ function keyframeValueAt(clip, propertyName, seconds, fallback) {
 
 function normalizeProject(project = {}) {
   const fps = number(project.fps, 25);
-  if (fps <= 0 || fps > 240) throw new Error(`Neispravna vrednost FPS: ${fps}`);
+  if (fps <= 0 || fps > 240) throw new Error(`Invalid FPS value: ${fps}`);
 
   const resolution = resolutionSize(project.resolution);
   if (resolution.width <= 0 || resolution.height <= 0 ||
       resolution.width > 16384 || resolution.height > 16384) {
-    throw new Error('Neispravna rezolucija projekta.');
+    throw new Error('Invalid project resolution.');
   }
 
   const sourceTracks = Array.isArray(project.tracks) ? project.tracks : [];
@@ -127,26 +127,26 @@ function normalizeProject(project = {}) {
     const id = clip.id ?? `clip-${index}`;
 
     if (duration <= 0) {
-      warnings.push(`Klip ${id}: preskočen zbog trajanja od 0.`);
+      warnings.push(`Clip ${id}: skipped because its duration is 0.`);
       continue;
     }
     if (start < 0 || sourceIn < 0) {
-      throw new Error(`Klip ${id}: negativna pozicija ili sourceIn.`);
+      throw new Error(`Clip ${id}: negative position or sourceIn.`);
     }
 
     if (clip.type === 'video' || clip.type === 'image') {
       const tf = transformOf(clip);
       if (hasCrop(tf)) {
-        warnings.push(`Klip ${id}: crop još nije podržan u MLT-u; koristite FFmpeg render.`);
+        warnings.push(`Clip ${id}: crop is not supported by the MLT renderer yet; use the FFmpeg renderer.`);
       }
       if (Math.abs(tf.scaleX - tf.scaleY) > 1e-3) {
-        warnings.push(`Klip ${id}: različita skala X i Y nije podržana u MLT-u (čuva razmeru slike); koristite FFmpeg render ili iste vrednosti.`);
+        warnings.push(`Clip ${id}: different X and Y scale is not supported by the MLT renderer (it keeps the aspect ratio); use the FFmpeg renderer or equal values.`);
       }
     }
 
     if ((clip.type === 'video' || clip.type === 'audio') &&
         (Math.abs(number(clip.speed, 1) - 1) > 1e-6 || clip.reverse)) {
-      warnings.push(`Klip ${id}: promena brzine i reverse još nisu podržani u MLT-u; koristite FFmpeg render.`);
+      warnings.push(`Clip ${id}: speed change and reverse are not supported by the MLT renderer yet; use the FFmpeg renderer.`);
     }
 
     const trackId = clip.trackId ?? 0;
@@ -163,14 +163,14 @@ function normalizeProject(project = {}) {
       };
       tracks.push(track);
       trackMap.set(String(trackId), track);
-      warnings.push(`Klip ${id}: nedostajala je traka ${trackId}; dodata je u plan.`);
+      warnings.push(`Clip ${id}: track ${trackId} was missing; it was added to the plan.`);
     }
 
     const type = String(clip.type || track.type || 'video').toLowerCase();
     const kind = type === 'text' || track.type === 'text' ? 'text' :
       type === 'audio' || track.type === 'audio' ? 'audio' : 'video';
     if (kind !== 'text' && type !== 'color' && !clip.mediaPath) {
-      throw new Error(`Klip ${id}: nedostaje mediaPath.`);
+      throw new Error(`Clip ${id}: mediaPath is missing.`);
     }
 
     const startFrame = Math.round(start * fps);
@@ -224,10 +224,10 @@ function normalizeProject(project = {}) {
         previous.transitionOutFrames = Math.max(previous.transitionOutFrames, overlap);
         current.transitionInFrames = Math.max(current.transitionInFrames, overlap);
         if (transition === 'dissolve') {
-          warnings.push(`Klip ${current.id}: dissolve je za sada mapiran kao linearni crossfade.`);
+          warnings.push(`Clip ${current.id}: dissolve is currently mapped as a linear crossfade.`);
         }
       } else if (transition !== 'none') {
-        warnings.push(`Klip ${current.id}: prelaz "${transition}" nema validno preklapanje; biće ignorisan.`);
+        warnings.push(`Clip ${current.id}: transition "${transition}" has no valid overlap and will be ignored.`);
       }
     }
 
@@ -239,14 +239,14 @@ function normalizeProject(project = {}) {
       ]);
       for (const frame of clip.keyframes) {
         if (!supportedKeyframes.has(frame.property)) {
-          warnings.push(`Klip ${clip.id}: keyframe "${frame.property}" još nije mapiran u MLT.`);
+          warnings.push(`Clip ${clip.id}: keyframe "${frame.property}" is not mapped to MLT yet.`);
         }
       }
       if (clip.kind === 'text' && p.shadow) {
-        warnings.push(`Klip ${clip.id}: senka teksta nije podržana qtext mapiranjem u ovoj fazi.`);
+        warnings.push(`Clip ${clip.id}: text shadow is not supported by the current qtext mapping.`);
       }
       if (clip.kind === 'text' && number(p.outlineWidth) > 3) {
-        warnings.push(`Klip ${clip.id}: MLT qtext ograničava outline na 3 px; vrednost je umanjena.`);
+        warnings.push(`Clip ${clip.id}: MLT qtext limits the outline to 3 px; the value was reduced.`);
       }
     }
   }

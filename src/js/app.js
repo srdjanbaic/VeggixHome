@@ -2646,14 +2646,14 @@ let renderStarting=false;
 // ---- Export presets -------------------------------------------------------
 // kind: video (MP4/MKV/WebM), audio (samo zvuk), gif (animirani GIF).
 const RENDER_PRESETS=[
- {id:'custom',label:'Custom · project settings',kind:'video',formats:['mp4','mkv','webm'],note:'Koristi rezoluciju i FPS projekta.'},
- {id:'youtube',label:'YouTube 1080p · MP4',kind:'video',formats:['mp4'],shortSide:1080,crf:18,quality:'high',note:'Kraća strana 1080 px, visok kvalitet (CRF 18). Proporcije projekta se zadržavaju.'},
- {id:'web720',label:'Web 720p · small MP4',kind:'video',formats:['mp4'],shortSide:720,crf:24,quality:'balanced',note:'Kraća strana 720 px, manji fajl (CRF 24) – za slanje i web.'},
- {id:'vertical',label:'Vertical 1080×1920 · TikTok / Reels / Shorts',kind:'video',formats:['mp4'],size:[1080,1920],crf:20,quality:'balanced',note:'Fiksno 1080×1920.'},
- {id:'square',label:'Square 1080×1080 · MP4',kind:'video',formats:['mp4'],size:[1080,1080],crf:20,quality:'balanced',note:'Fiksno 1080×1080.'},
- {id:'mp3',label:'Audio only · MP3 192 kbps',kind:'audio',formats:['mp3'],note:'Samo zvuk (svi audio klipovi i zvuk iz video klipova).'},
- {id:'wav',label:'Audio only · WAV (lossless)',kind:'audio',formats:['wav'],note:'Samo zvuk, bez gubitka kvaliteta (veliki fajl).'},
- {id:'gif',label:'Animated GIF · 480 px, 15 FPS',kind:'gif',formats:['gif'],longEdge:480,gifFps:15,note:'Najviše 60 s, bez zvuka.'}
+ {id:'custom',label:'Custom · project settings',kind:'video',formats:['mp4','mkv','webm'],note:'Uses the resolution and FPS of the project.'},
+ {id:'youtube',label:'YouTube 1080p · MP4',kind:'video',formats:['mp4'],shortSide:1080,crf:18,quality:'high',note:'Shorter side 1080 px, high quality (CRF 18). The project aspect ratio is kept.'},
+ {id:'web720',label:'Web 720p · small MP4',kind:'video',formats:['mp4'],shortSide:720,crf:24,quality:'balanced',note:'Shorter side 720 px, smaller file (CRF 24), good for sharing and the web.'},
+ {id:'vertical',label:'Vertical 1080×1920 · TikTok / Reels / Shorts',kind:'video',formats:['mp4'],size:[1080,1920],crf:20,quality:'balanced',note:'Fixed 1080×1920.'},
+ {id:'square',label:'Square 1080×1080 · MP4',kind:'video',formats:['mp4'],size:[1080,1080],crf:20,quality:'balanced',note:'Fixed 1080×1080.'},
+ {id:'mp3',label:'Audio only · MP3 192 kbps',kind:'audio',formats:['mp3'],note:'Sound only: all audio clips and the sound of video clips.'},
+ {id:'wav',label:'Audio only · WAV (lossless)',kind:'audio',formats:['wav'],note:'Sound only, no quality loss (large file).'},
+ {id:'gif',label:'Animated GIF · 480 px, 15 FPS',kind:'gif',formats:['gif'],longEdge:480,gifFps:15,note:'Up to 60 seconds, no sound.'}
 ];
 const FORMAT_LABELS={mp4:'MP4 · H.264 / AAC',mkv:'MKV · H.264 / AAC',webm:'WebM · VP9 / Opus',mp3:'MP3 · 192 kbps',wav:'WAV · PCM 16-bit',gif:'GIF · animated'};
 let engineBeforePreset=null;
@@ -2734,13 +2734,13 @@ function refreshRenderPresetNote(){
  const out=presetResolution(preset,proj.w,proj.h);
  let text=preset.note||'';
  let warn=false;
- if(preset.kind!=='audio'&&preset.id!=='custom')text+=` Izlaz: ${out.w} × ${out.h}.`;
+ if(preset.kind!=='audio'&&preset.id!=='custom')text+=` Output: ${out.w} × ${out.h}.`;
  if(preset.id==='vertical'&&proj.w>proj.h){
-  text+=' Projekat je landscape – video će dobiti crne trake. Za pun vertikalni kadar postavi rezoluciju projekta na 1080 × 1920.';
+  text+=' The project is landscape, so the video will get black bars. For a full vertical frame set the project resolution to 1080 × 1920.';
   warn=true;
  }
  if(preset.kind==='gif'&&timelineSeconds()>60){
-  text+=` Timeline je ${timelineSeconds().toFixed(1)} s, a GIF je ograničen na 60 s.`;
+  text+=` The timeline is ${timelineSeconds().toFixed(1)} s, but a GIF is limited to 60 s.`;
   warn=true;
  }
  const note=$('#render-preset-note');
