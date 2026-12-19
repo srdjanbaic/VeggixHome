@@ -120,6 +120,16 @@ function toggleSelect(id){
  if(ids.includes(id))setSelection(ids.filter(x=>x!==id));
  else setSelection([...ids,id],id);
 }
+// ---- Clip speed / reverse (state.clips[].speed, .reverse; source time = sourceIn + timeline time * speed)
+function clipSpeed(c){const s=Number(c&&c.speed);return Number.isFinite(s)&&s>0?Math.min(4,Math.max(0.25,s)):1}
+function clipSrcTime(c,t){
+ if(t===undefined)t=state.playhead;
+ const dur=Number(c.duration)||0,el=Math.max(0,t-Number(c.start||0));
+ const rel=c.reverse?Math.max(0,dur-el):el;
+ return Math.max(0,Number(c.sourceIn||0)+rel*clipSpeed(c));
+}
+function applyRate(el,c){const s=clipSpeed(c);if(el.playbackRate!==s)el.playbackRate=s}
+function speedLabel(c){const s=clipSpeed(c);return (c.reverse?'◀ ':'')+(Math.abs(s-1)>1e-6?s+'×':'')}
 function selectAllClips(){setSelection(state.clips.map(c=>c.id));msg(state.clips.length+' clip(s) selected')}
 function kind(m){let e=m.name.split('.').pop().toLowerCase();return ['mp4','mkv','mov','webm','avi'].includes(e)?'video':['mp3','wav','ogg','flac','m4a','aac'].includes(e)?'audio':'image'}
 // ---- Media cache: thumbnails and preview proxies (kept outside project data) ----
@@ -388,11 +398,12 @@ function audioWaveformMarkup(clip) {
  const last = Math.max(
   first+1,
   Math.min(peaks.length,Math.ceil(
-   Math.min(sourceDuration,sourceIn+clipDuration)/sourceDuration*peaks.length
+   Math.min(sourceDuration,sourceIn+clipDuration*clipSpeed(clip))/sourceDuration*peaks.length
   ))
  );
 
  const visiblePeaks = peaks.slice(first,last);
+ if(clip.reverse)visiblePeaks.reverse();
  const bars = visiblePeaks.map(value=>{
   const amplitude = Math.max(0,Math.min(1,Number(value)||0));
   const height = Math.max(2,Math.round(amplitude*100));
@@ -459,7 +470,7 @@ for(let i=0;i<=tickCount;i++){
  let label=state.zoom>=1500?t.toFixed(2):Number.isInteger(t)?t+'s':t.toFixed(2);
  ruler.insertAdjacentHTML('beforeend','<span class="veggix-ruler-tick '+(major?'major':'')+'" style="left:'+x+'px"></span>'+
  (major?'<span class="veggix-ruler-label" style="left:'+x+'px">'+label+'</span>':''));
-}$('#tracks').innerHTML=state.tracks.map(tr=>`<div class="track" data-track="${tr.id}"><div class="track-label">${tr.name}</div><div class="track-lane">${state.clips.filter(c=>c.trackId===tr.id).map(c=>`<div class="clip ${c.type} ${isSel(c.id)?'selected':''}" data-id="${c.id}" style="left:${c.start*pxPerSec()}px;width:${Math.max(18,c.duration*pxPerSec())}px" title="${esc(c.name)}"><span class="clip-title">${esc(c.name)}</span><small>${c.duration.toFixed(2)} sec</small>${c.type==='audio'?audioWaveformMarkup(c):''}${(Array.isArray(c.keyframes)?c.keyframes:[]).map(k=>{const t=Math.max(0,Math.min(Number(c.duration)||0,Number(k.time)||0));const pct=Number(c.duration)>0?t/Number(c.duration)*100:0;return '<i class="keyframe-diamond kf-'+String(k.property).replace(/[^a-zA-Z0-9_-]/g,'')+'" data-property="'+esc(k.property)+'" data-time="'+t.toFixed(3)+'" title="'+esc(k.property)+' · '+t.toFixed(2)+' s" style="left:'+pct+'%"></i>'}).join('')}<i class="trim-handle trim-left" data-edge="left"></i><i class="trim-handle trim-right" data-edge="right"></i></div>`).join('')}</div></div>`).join('');requestAudioWaveforms();renderCrossfadeZones();document.querySelectorAll('.track').forEach(el=>{el.addEventListener('dragenter',e=>e.preventDefault());el.addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffect='copy';});el.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();const path=e.dataTransfer.getData('media-path')||e.dataTransfer.getData('text/plain');const m=state.media.find(x=>x.path===path);if(m){const r=el.querySelector('.track-lane').getBoundingClientRect();const start=Math.max(0,(e.clientX-r.left)/pxPerSec());addClip(m,Number(el.dataset.track),start);}})});document.querySelectorAll('.clip').forEach(el=>{
+}$('#tracks').innerHTML=state.tracks.map(tr=>`<div class="track" data-track="${tr.id}"><div class="track-label">${tr.name}</div><div class="track-lane">${state.clips.filter(c=>c.trackId===tr.id).map(c=>`<div class="clip ${c.type} ${isSel(c.id)?'selected':''}" data-id="${c.id}" style="left:${c.start*pxPerSec()}px;width:${Math.max(18,c.duration*pxPerSec())}px" title="${esc(c.name)}"><span class="clip-title">${esc(c.name)}</span><small>${c.duration.toFixed(2)} sec${speedLabel(c)?' · '+speedLabel(c):''}</small>${c.type==='audio'?audioWaveformMarkup(c):''}${(Array.isArray(c.keyframes)?c.keyframes:[]).map(k=>{const t=Math.max(0,Math.min(Number(c.duration)||0,Number(k.time)||0));const pct=Number(c.duration)>0?t/Number(c.duration)*100:0;return '<i class="keyframe-diamond kf-'+String(k.property).replace(/[^a-zA-Z0-9_-]/g,'')+'" data-property="'+esc(k.property)+'" data-time="'+t.toFixed(3)+'" title="'+esc(k.property)+' · '+t.toFixed(2)+' s" style="left:'+pct+'%"></i>'}).join('')}<i class="trim-handle trim-left" data-edge="left"></i><i class="trim-handle trim-right" data-edge="right"></i></div>`).join('')}</div></div>`).join('');requestAudioWaveforms();renderCrossfadeZones();document.querySelectorAll('.track').forEach(el=>{el.addEventListener('dragenter',e=>e.preventDefault());el.addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffect='copy';});el.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();const path=e.dataTransfer.getData('media-path')||e.dataTransfer.getData('text/plain');const m=state.media.find(x=>x.path===path);if(m){const r=el.querySelector('.track-lane').getBoundingClientRect();const start=Math.max(0,(e.clientX-r.left)/pxPerSec());addClip(m,Number(el.dataset.track),start);}})});document.querySelectorAll('.clip').forEach(el=>{
  el.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey)return;if(!isSel(el.dataset.id))setSelection([el.dataset.id])});
  el.querySelectorAll('.keyframe-diamond').forEach(diamond=>{
   diamond.addEventListener('click',e=>{
@@ -545,7 +556,14 @@ for(let i=0;i<=tickCount;i++){
    if(edge==='right'){
     const rawEnd=start0+dur0+delta;
     const snapResult=snapLock.snap(rawEnd,[0],ev.shiftKey);
-    clip.duration=Math.max(.05,snapResult.time-start0);
+    let newDur=Math.max(.05,snapResult.time-start0);
+    if(clip.reverse){
+     // Reversed clips play from the end of the source range, so the right edge moves sourceIn.
+     const sp=clipSpeed(clip);
+     newDur=Math.min(newDur,dur0+in0/sp);
+     clip.sourceIn=Math.max(0,in0+(dur0-newDur)*sp);
+    }
+    clip.duration=newDur;
     $('#playhead').classList.toggle('snapped',snapResult.snapped);
    }else{
     const rawStart=Math.max(0,start0+delta);
@@ -553,7 +571,7 @@ for(let i=0;i<=tickCount;i++){
     const newStart=Math.max(0,Math.min(start0+dur0-.05,snapResult.time));
     const shift=newStart-start0;
     clip.start=newStart;
-    clip.sourceIn=Math.max(0,in0+shift);
+    clip.sourceIn=clip.reverse?in0:Math.max(0,in0+shift*clipSpeed(clip));
     clip.duration=dur0-shift;
     $('#playhead').classList.toggle('snapped',snapResult.snapped);
    }
@@ -598,6 +616,11 @@ function renderInspector(){
  out+='<div class="prop"><label>Duration (sec)</label><input id="p-duration" type="number" min=".05" step=".01" value="'+c.duration.toFixed(2)+'"></div></div>';
  out+='<div class="prop-row"><div class="prop"><label>Source in (sec)</label><input id="p-in" type="number" min="0" step=".01" value="'+c.sourceIn.toFixed(2)+'"></div>';
  out+='<div class="prop"><label>Track</label><select id="p-track">'+state.tracks.map(t=>'<option value="'+t.id+'" '+(t.id===c.trackId?'selected':'')+'>'+t.name+'</option>').join('')+'</select></div></div>';
+ if(c.type==='video'||c.type==='audio'){
+  out+='<div class="prop-row"><div class="prop"><label>Speed (×)</label><input id="p-speed" type="number" list="speed-presets" min="0.25" max="4" step="0.05" value="'+clipSpeed(c)+'"><datalist id="speed-presets"><option value="0.25"><option value="0.5"><option value="0.75"><option value="1"><option value="1.5"><option value="2"><option value="3"><option value="4"></datalist></div>';
+  out+='<div class="prop"><label>Reverse</label><label class="tool-check"><input id="p-reverse" type="checkbox" '+(c.reverse?'checked':'')+'> Play backwards</label></div></div>';
+  if(c.reverse)out+='<div class="hint">Reverse preview is choppy; export and Render Preview are smooth (max 10 s per video clip).</div>';
+ }
 
  if(c.type==='audio'){
   out+='<div class="prop"><label>Volume · '+Math.round(val('volume',1)*100)+'%</label><input id="p-volume" type="range" min="0" max="2" step=".05" value="'+val('volume',1)+'"></div>';
@@ -694,6 +717,30 @@ function renderInspector(){
  bindNumber('p-start','start');
  bindNumber('p-duration','duration');
  bindNumber('p-in','sourceIn');
+ const speedInput=$('#p-speed');
+ if(speedInput){
+  speedInput.addEventListener('focus',beginEdit);
+  speedInput.addEventListener('change',()=>{
+   beginEdit();
+   const old=clipSpeed(c);
+   let n=Number(speedInput.value);
+   n=Number.isFinite(n)&&n>0?Math.min(4,Math.max(0.25,n)):1;
+   c.speed=n;
+   // Keep the same piece of source: slower speed makes the clip longer, faster makes it shorter.
+   c.duration=Math.max(.05,c.duration*old/n);
+   endEdit();refreshTimeline();renderInspector();
+   msg('Speed '+n+'×');
+  });
+ }
+ const reverseInput=$('#p-reverse');
+ if(reverseInput){
+  reverseInput.addEventListener('change',()=>{
+   beginEdit();
+   c.reverse=reverseInput.checked;
+   endEdit();refreshTimeline();renderInspector();
+   msg(c.reverse?'Reverse on':'Reverse off');
+  });
+ }
 
  const name=$('#p-name');
  name.addEventListener('focus',beginEdit);
@@ -1219,10 +1266,8 @@ function renderMultiTrackPreview(clips){
   applyClipTransform(element,c);
 
   if(element instanceof HTMLVideoElement){
-   const target=Math.max(
-    0,
-    Number(c.sourceIn||0)+state.playhead-Number(c.start||0)
-   );
+   const target=clipSrcTime(c);
+   applyRate(element,c);
 
    element.muted=c.id!==topVideo?.id;
    setTimelinePreviewVolume(element,c.id===topVideo?.id
@@ -1231,7 +1276,7 @@ function renderMultiTrackPreview(clips){
 
    if(element.readyState>=1){
     const drift=Math.abs((element.currentTime||0)-target);
-    if((!state.playing&&drift>(0.5/frameRate()))||(state.playing&&drift>.5)){
+    if(((!state.playing||c.reverse)&&drift>(0.5/frameRate()))||(state.playing&&!c.reverse&&drift>.5)){
      try{element.currentTime=target}catch{}
     }
    }else if(!element.dataset.seekPending){
@@ -1239,15 +1284,12 @@ function renderMultiTrackPreview(clips){
     element.addEventListener('loadedmetadata',()=>{
      delete element.dataset.seekPending;
      if(multiPreviewElements.get(c.id)?.element!==element)return;
-     const t=Math.max(
-      0,
-      Number(c.sourceIn||0)+state.playhead-Number(c.start||0)
-     );
+     const t=clipSrcTime(c);
      try{element.currentTime=t}catch{}
     },{once:true});
    }
 
-   if(state.playing&&element.paused){
+   if(state.playing&&element.paused&&!c.reverse){
     element.play().catch(()=>{});
    }else if(!state.playing&&!element.paused){
     element.pause();
@@ -1338,7 +1380,9 @@ function syncTimelineAudio(){
   }
 
   const elapsed = Math.max(0, state.playhead - Number(clip.start));
-  const target = Math.max(0, Number(clip.sourceIn || 0) + elapsed);
+  const target = clipSrcTime(clip);
+  applyRate(audio, clip);
+  if(clip.reverse){audio.pause();continue}
 
   const clipDuration = Math.max(0.001, Number(clip.duration) || 0.001);
   const fadeIn = Math.min(clipDuration, Math.max(0, Number(clip.audioFadeIn) || 0));
@@ -1662,17 +1706,18 @@ function setSecondaryPreview(c,opacity,transitionType='crossfade'){
    secondaryPreviewSource=c.id;
    v.addEventListener('loadedmetadata',()=>{
     if(secondaryPreviewSource===c.id){
-     const t=Math.max(0,c.sourceIn+state.playhead-c.start);
+     const t=clipSrcTime(c);
      try{v.currentTime=t}catch{}
     }
    },{once:true});
   }
 
-  const target=Math.max(0,c.sourceIn+state.playhead-c.start);
+  const target=clipSrcTime(c);
+  applyRate(v,c);
   if(v.readyState>=1&&v.paused&&Math.abs((v.currentTime||0)-target)>(0.5/frameRate())){
    try{v.currentTime=target}catch{}
   }
-  if(state.playing&&v.paused){
+  if(state.playing&&v.paused&&!c.reverse){
    v.play().catch(e=>{
     if(!v.dataset.playErrorLogged){
      v.dataset.playErrorLogged='1';
@@ -1889,13 +1934,14 @@ function previewAtPlayhead(){
 
     v.addEventListener('loadedmetadata',()=>{
      if(previewSource===underlay.id){
-      const t=Math.max(0,Number(underlay.sourceIn||0)+state.playhead-Number(underlay.start));
+      const t=clipSrcTime(underlay);
       try{v.currentTime=t}catch{}
      }
     },{once:true});
    }
 
-   const target=Math.max(0,Number(underlay.sourceIn||0)+state.playhead-Number(underlay.start));
+   const target=clipSrcTime(underlay);
+   applyRate(v,underlay);
 
    if(v.readyState>=1&&v.paused&&Math.abs((v.currentTime||0)-target)>(0.5/frameRate())){
     try{v.currentTime=target}catch{}
@@ -1907,7 +1953,7 @@ function previewAtPlayhead(){
     Math.max(0,Math.min(1,keyframeValue(underlay,'volume',underlay.volume??1)))
    );
 
-   if(state.playing&&v.paused)v.play().catch(()=>{});
+   if(state.playing&&v.paused&&!underlay.reverse)v.play().catch(()=>{});
    if(!state.playing&&!v.paused)v.pause();
   }else{
    v.pause();
@@ -1939,18 +1985,19 @@ function previewAtPlayhead(){
    previewSource=c.id;
    v.addEventListener('loadedmetadata',()=>{
     if(previewSource===c.id){
-     const t=Math.max(0,c.sourceIn+state.playhead-c.start);
+     const t=clipSrcTime(c);
      try{v.currentTime=t}catch{}
     }
    },{once:true});
   }
-  const target=Math.max(0,c.sourceIn+state.playhead-c.start);
+  const target=clipSrcTime(c);
+  applyRate(v,c);
   if(v.readyState>=1&&v.paused&&Math.abs((v.currentTime||0)-target)>(0.5/frameRate())){
    try{v.currentTime=target}catch{}
   }
   applyPreviewFilter(v,c);
   applyClipTransform(v,c);
-  if(state.playing&&v.paused)v.play().catch(()=>{});
+  if(state.playing&&v.paused&&!c.reverse)v.play().catch(()=>{});
   if(!state.playing&&!v.paused)v.pause();
  }else{
   v.pause();
@@ -2069,7 +2116,7 @@ function split(){
    ...c,
    id:crypto.randomUUID(),
    start:state.playhead,
-   sourceIn:c.sourceIn+offset,
+   sourceIn:c.reverse?c.sourceIn:c.sourceIn+offset*clipSpeed(c),
    duration:c.start+c.duration-state.playhead,
    keyframes:originalFrames
     .filter(k=>Number(k.time)>=offset-.001)
@@ -2078,6 +2125,7 @@ function split(){
   c.keyframes=originalFrames
    .filter(k=>Number(k.time)<=offset+.001)
    .map(k=>({...k}));
+  if(c.reverse)c.sourceIn=c.sourceIn+(c.duration-offset)*clipSpeed(c);
   c.duration=offset;
   state.clips.push(right);
   rights.push(right.id);
@@ -2097,7 +2145,7 @@ function deleteSelected(){
 }
 function undo(){if(!state.history.length)return;state.future.push(JSON.stringify({clips:state.clips,media:state.media,tracks:state.tracks,markers:state.markers}));restore(state.history.pop());msg('Undo')}
 function redo(){if(!state.future.length)return;state.history.push(JSON.stringify({clips:state.clips,media:state.media,tracks:state.tracks,markers:state.markers}));restore(state.future.pop());msg('Redo')}
-async function save(){let data={format:'veggix-vegas',version:5,projectName:state.projectName,fps:Number($('#fps').value),resolution:$('#resolution').value,media:state.media,clips:state.clips,tracks:state.tracks,markers:state.markers};let p=await window.veggix.saveProject(data);if(p){state.projectName=p.split('/').pop();render();msg('Project saved')}}
+async function save(){let data={format:'veggix-vegas',version:6,projectName:state.projectName,fps:Number($('#fps').value),resolution:$('#resolution').value,media:state.media,clips:state.clips,tracks:state.tracks,markers:state.markers};let p=await window.veggix.saveProject(data);if(p){state.projectName=p.split('/').pop();render();msg('Project saved')}}
 async function openProject(){let d=await window.veggix.openProject();if(!d)return;if(d.format!=='veggix-vegas'){msg('Unsupported project file');return}state.media=d.media||[];state.clips=(d.clips||[]).map(c=>({volume:1,brightness:0,contrast:1,saturation:1,sharpen:0,grayscale:0,sepia:0,vignette:0,fadeIn:0,fadeOut:0,audioFadeIn:0,audioFadeOut:0,transition:'none',...c}));state.tracks=d.tracks||state.tracks;state.markers=d.markers||[];state.projectName=d.projectName||'Project';state.fps=d.fps||25;$('#fps').value=state.fps;if(d.resolution)setResolutionOption(d.resolution);state.selected=null;state.playhead=0;state.history=[];state.future=[];render();msg('Project loaded');prepareAllMedia()}
 function setResolutionOption(value){
  const select=$('#resolution');

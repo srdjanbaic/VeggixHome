@@ -132,6 +132,11 @@ function normalizeProject(project = {}) {
       throw new Error(`Klip ${id}: negativna pozicija ili sourceIn.`);
     }
 
+    if ((clip.type === 'video' || clip.type === 'audio') &&
+        (Math.abs(number(clip.speed, 1) - 1) > 1e-6 || clip.reverse)) {
+      warnings.push(`Klip ${id}: promena brzine i reverse još nisu podržani u MLT-u; koristite FFmpeg render.`);
+    }
+
     const trackId = clip.trackId ?? 0;
     let track = trackMap.get(String(trackId));
     if (!track) {

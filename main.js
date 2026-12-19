@@ -7,6 +7,7 @@ const { getMltEncodingArgs } = require('./src/engine/mlt-encoding');
 const { aggregateWaveform } = require('./src/engine/audio-waveform');
 const { createLogger } = require('./src/engine/logger');
 const { saveProjectFile, loadProjectFile } = require('./src/engine/project-format');
+const { clipSpeed, isSpeedChanged, audioSpeedFilters, MAX_REVERSE_SECONDS } = require('./src/engine/clip-speed');
 const { cacheKey: mediaCacheKey, createMediaCache, createQueue } = require('./src/engine/media-cache');
 
 let win;
@@ -597,7 +598,9 @@ async function executeRender(options, progressChannel = 'render:progress') {
       start: Math.max(0, Number(clip.start) || 0),
       duration: Math.max(0.05, Number(clip.duration) || 0.05),
       sourceIn: Math.max(0, Number(clip.sourceIn) || 0),
-      trackId: Number(clip.trackId) || 0
+      trackId: Number(clip.trackId) || 0,
+      speed: clip.type === 'video' ? clipSpeed(clip) : 1,
+      reverse: clip.type === 'video' && Boolean(clip.reverse)
     }))
     .sort((a, b) =>
       a.trackId - b.trackId || a.start - b.start
@@ -613,8 +616,20 @@ async function executeRender(options, progressChannel = 'render:progress') {
       ...clip,
       start: Math.max(0, Number(clip.start) || 0),
       duration: Math.max(0.05, Number(clip.duration) || 0.05),
-      sourceIn: Math.max(0, Number(clip.sourceIn) || 0)
+      sourceIn: Math.max(0, Number(clip.sourceIn) || 0),
+      speed: clipSpeed(clip),
+      reverse: Boolean(clip.reverse)
     }));
+
+  const tooLongReversed = [...videoClips, ...audioClips].find(
+    clip => clip.reverse && clip.type === 'video' && clip.duration > MAX_REVERSE_SECONDS + 1e-6
+  );
+  if (tooLongReversed) {
+    throw new Error(
+      `Reverse is limited to ${MAX_REVERSE_SECONDS} s per video clip (the clip "${tooLongReversed.name || tooLongReversed.mediaPath}" ` +
+      `is ${tooLongReversed.duration.toFixed(1)} s). Split it into shorter parts and reverse each one.`
+    );
+  }
 
   if (!videoClips.length) {
     throw new Error('The timeline has no video, image, or color clips to export.');
@@ -686,15 +701,20 @@ async function executeRender(options, progressChannel = 'render:progress') {
     const input = videoInputIndexes[i];
     const label = `prepared${i}`;
 
+    const sourceSpan = clip.duration * (clip.speed || 1);
     const filters = [
-      `trim=start=${clip.sourceIn}:duration=${clip.duration}`,
+      `trim=start=${clip.sourceIn}:duration=${sourceSpan}`,
       'setpts=PTS-STARTPTS',
       `scale=${W}:${H}:force_original_aspect_ratio=decrease`,
       `pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=black`,
-      'setsar=1',
-      `settb=1/${fps}`,
-      'setpts=PTS-STARTPTS'
+      'setsar=1'
     ];
+    // reverse ide posle scale/pad da bi u memoriji bili kadrovi izlazne rezolucije.
+    if (clip.reverse) filters.push('reverse');
+    if (isSpeedChanged(clip)) {
+      filters.push(`setpts=(PTS-STARTPTS)/${clip.speed}`, `fps=${fps}`);
+    }
+    filters.push(`settb=1/${fps}`, 'setpts=PTS-STARTPTS');
 
     const brightness = Math.max(-1, Math.min(1, Number(clip.brightness) || 0));
     const contrast = Math.max(0, Math.min(3, Number(clip.contrast) || 1));
@@ -1001,8 +1021,9 @@ async function executeRender(options, progressChannel = 'render:progress') {
     const delay = Math.round(clip.start * 1000);
 
     const filters = [
-      `atrim=start=${clip.sourceIn}:duration=${clip.duration}`,
+      `atrim=start=${clip.sourceIn}:duration=${clip.duration * (clip.speed || 1)}`,
       'asetpts=PTS-STARTPTS',
+      ...audioSpeedFilters(clip),
       `volume=${volume}`
     ];
 
@@ -1045,8 +1066,9 @@ async function executeRender(options, progressChannel = 'render:progress') {
     const delay = Math.round(clip.start * 1000);
 
     const filters = [
-      `atrim=start=${clip.sourceIn}:duration=${clip.duration}`,
+      `atrim=start=${clip.sourceIn}:duration=${clip.duration * (clip.speed || 1)}`,
       'asetpts=PTS-STARTPTS',
+      ...audioSpeedFilters(clip),
       `volume=${volume}`
     ];
 

@@ -12,6 +12,7 @@ Designed for Linux, it provides a timeline-based editing workflow for video, aud
 - Multi-track video, audio, image, color and text layers.
 - Clip selection, positioning, trimming, splitting and duplication.
 - Multi-selection: Ctrl+click or drag a box on empty track space; move, delete, ripple delete, split and duplicate several clips at once.
+- Clip speed (0.25×–4×, slow motion and fast forward, audio follows with pitch kept) and reverse, set in the Inspector. Slowing a clip makes it longer, speeding it up makes it shorter. Reverse preview is choppy; export and Render Preview are smooth (limit 10 s per video clip). Speed and reverse need the FFmpeg renderer; the MLT renderer reports them as unsupported.
 - Copy, cut and paste clips (Ctrl+C / Ctrl+X / Ctrl+V) at the playhead, keeping relative timing and tracks. Ctrl+A selects all.
 - Track ordering and track management.
 - Undo and redo.
