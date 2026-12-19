@@ -824,3 +824,25 @@
   flex: 0 0 27px;
   background-color: #252a31;
 }
+
+
+/* Media bin thumbnails and proxy toggle. */
+.media-thumb {
+  width: 64px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 3px;
+  background: #111;
+  flex: 0 0 64px;
+  pointer-events: none;
+}
+.tool-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tool-check input { accent-color: var(--accent); }

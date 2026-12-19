@@ -7,9 +7,14 @@ const { getMltEncodingArgs } = require('./src/engine/mlt-encoding');
 const { aggregateWaveform } = require('./src/engine/audio-waveform');
 const { createLogger } = require('./src/engine/logger');
 const { saveProjectFile, loadProjectFile } = require('./src/engine/project-format');
+const { cacheKey: mediaCacheKey, createMediaCache, createQueue } = require('./src/engine/media-cache');
 
 let win;
 let logger = createLogger(path.join(os.tmpdir(), 'veggix-logs')); // zamenjuje se u whenReady
+let mediaCache = null;                                            // kreira se u whenReady
+const thumbQueue = createQueue(3);
+const proxyQueue = createQueue(1);
+const activeFfmpeg = new Set();
 
 process.on('uncaughtException', error => {
   logger.error(error);
@@ -61,11 +66,24 @@ function createWindow() {
 app.whenReady().then(() => {
   logger = createLogger(path.join(app.getPath('userData'), 'logs'));
   logger.info(`Veggix Home ${app.getVersion()} started (Electron ${process.versions.electron}, ${process.platform})`);
+  try {
+    mediaCache = createMediaCache(path.join(app.getPath('userData'), 'cache'));
+    const pruned = mediaCache.prune();
+    logger.info(`Media cache: ${(pruned.totalBytes / 1048576).toFixed(0)} MB in use, removed ${pruned.removed} old file(s)`);
+  } catch (error) {
+    logger.error(error);
+  }
   createWindow();
 
   app.on('activate', () => {
     if (!BrowserWindow.getAllWindows().length) createWindow();
   });
+});
+
+app.on('before-quit', () => {
+  for (const proc of activeFfmpeg) {
+    try { proc.kill('SIGKILL'); } catch { /* već završen */ }
+  }
 });
 
 app.on('window-all-closed', () => {
@@ -192,6 +210,14 @@ ipcMain.handle('media:waveform', async (_event, filePath) => {
       return waveformCache.get(cacheKey);
     }
 
+    // Keš na disku preživljava restart programa (1800 = broj stubića u waveform-u).
+    const diskKey = `${mediaCacheKey(filePath, stat)}-w1800`;
+    const fromDisk = mediaCache && mediaCache.readJson('waveform', diskKey);
+    if (Array.isArray(fromDisk) && fromDisk.length) {
+      waveformCache.set(cacheKey, fromDisk);
+      return fromDisk;
+    }
+
     const peaks = await new Promise(resolve => {
       const chunks = [];
       let totalBytes = 0;
@@ -241,6 +267,7 @@ ipcMain.handle('media:waveform', async (_event, filePath) => {
     if (!Array.isArray(peaks) || !peaks.length) return null;
 
     waveformCache.set(cacheKey, peaks);
+    if (mediaCache) mediaCache.writeJson('waveform', diskKey, peaks);
 
     while (waveformCache.size > 80) {
       waveformCache.delete(waveformCache.keys().next().value);
@@ -251,6 +278,143 @@ ipcMain.handle('media:waveform', async (_event, filePath) => {
     console.error('Audio waveform generation failed:', error);
     return null;
   }
+});
+
+
+// --------------------------------------------------
+// MEDIA CACHE: thumbnails and preview proxies
+// --------------------------------------------------
+
+function runFfmpeg(args, { lowPriority = false } = {}) {
+  return new Promise(resolve => {
+    let stderr = '';
+    const proc = spawn('ffmpeg', args);
+    activeFfmpeg.add(proc);
+
+    if (lowPriority) {
+      try { os.setPriority(proc.pid, 10); } catch { /* nije kritično */ }
+    }
+
+    proc.stderr.on('data', chunk => {
+      stderr = (stderr + chunk).slice(-2000);
+    });
+    proc.on('error', error => {
+      activeFfmpeg.delete(proc);
+      logger.error(`ffmpeg failed to start: ${error.message}`);
+      resolve(false);
+    });
+    proc.on('close', code => {
+      activeFfmpeg.delete(proc);
+      if (code !== 0) logger.warn(`ffmpeg exited with code ${code}: ${stderr.trim().slice(-500)}`);
+      resolve(code === 0);
+    });
+  });
+}
+
+function validMediaFile(filePath) {
+  if (typeof filePath !== 'string' || !filePath.trim()) return null;
+  try {
+    const stat = fs.statSync(filePath);
+    return stat.isFile() ? stat : null;
+  } catch {
+    return null;
+  }
+}
+
+ipcMain.handle('media:thumbnail', (_event, filePath, kind) => thumbQueue.run(async () => {
+  try {
+    const stat = validMediaFile(filePath);
+    if (!stat || !mediaCache) return null;
+
+    const key = mediaCacheKey(filePath, stat);
+    const finalFile = mediaCache.pathFor('thumb', key, 'jpg');
+    const toUrl = file => require('url').pathToFileURL(file).href;
+
+    if (mediaCache.has('thumb', key, 'jpg')) {
+      mediaCache.touch(finalFile);
+      return toUrl(finalFile);
+    }
+
+    const tmp = mediaCache.tmpPathFor('thumb', key, 'jpg');
+    const seeks = kind === 'image' ? [0] : [1, 0]; // kadar posle 1 s, a ako ne uspe, prvi kadar
+    let ok = false;
+
+    for (const seek of seeks) {
+      const args = ['-v', 'error', '-nostdin', '-y'];
+      if (seek) args.push('-ss', String(seek));
+      args.push('-i', filePath, '-frames:v', '1', '-vf', 'scale=-2:90', '-q:v', '5', tmp);
+      ok = await runFfmpeg(args) && fs.existsSync(tmp) && fs.statSync(tmp).size > 0;
+      if (ok) break;
+    }
+
+    if (!ok) {
+      try { fs.unlinkSync(tmp); } catch { /* ne postoji */ }
+      return null;
+    }
+    mediaCache.commit(tmp, finalFile);
+    return toUrl(finalFile);
+  } catch (error) {
+    logger.error(error);
+    return null;
+  }
+}));
+
+// Proxy: manja kopija videa (kraća strana 540 px, česti ključni kadrovi) samo za glatki preview.
+// Export i Render Preview i dalje koriste originalni fajl.
+ipcMain.handle('media:proxy', (_event, filePath) => proxyQueue.run(async () => {
+  try {
+    const stat = validMediaFile(filePath);
+    if (!stat || !mediaCache) return null;
+
+    const key = mediaCacheKey(filePath, stat);
+    const finalFile = mediaCache.pathFor('proxy', key, 'mp4');
+    const toUrl = file => require('url').pathToFileURL(file).href;
+
+    if (mediaCache.has('proxy', key, 'mp4')) {
+      mediaCache.touch(finalFile);
+      return toUrl(finalFile);
+    }
+
+    const tmp = mediaCache.tmpPathFor('proxy', key, 'mp4');
+    const started = Date.now();
+    logger.info(`Proxy started: ${filePath}`);
+
+    const ok = await runFfmpeg([
+      '-v', 'error', '-nostdin', '-y',
+      '-i', filePath,
+      '-map', '0:v:0', '-map', '0:a:0?', '-sn', '-dn',
+      '-vf', "scale=w='if(gt(iw,ih),-2,540)':h='if(gt(iw,ih),540,-2)':flags=fast_bilinear",
+      '-fps_mode', 'passthrough',
+      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28',
+      '-g', '12', '-keyint_min', '12', '-sc_threshold', '0',
+      '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac', '-b:a', '96k',
+      '-movflags', '+faststart',
+      tmp
+    ], { lowPriority: true });
+
+    if (!ok || !fs.existsSync(tmp) || fs.statSync(tmp).size === 0) {
+      try { fs.unlinkSync(tmp); } catch { /* ne postoji */ }
+      logger.warn(`Proxy failed: ${filePath}`);
+      return null;
+    }
+
+    mediaCache.commit(tmp, finalFile);
+    logger.info(`Proxy ready in ${((Date.now() - started) / 1000).toFixed(1)} s: ${filePath}`);
+    return toUrl(finalFile);
+  } catch (error) {
+    logger.error(error);
+    return null;
+  }
+}));
+
+ipcMain.handle('cache:stats', async () => (mediaCache ? mediaCache.stats() : { bytes: 0, files: 0 }));
+
+ipcMain.handle('cache:clear', async () => {
+  if (!mediaCache) return { bytes: 0, files: 0 };
+  const before = mediaCache.clear();
+  logger.info(`Media cache cleared (${(before.bytes / 1048576).toFixed(0)} MB)`);
+  return before;
 });
 
 

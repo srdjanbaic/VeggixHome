@@ -27,6 +27,9 @@ Designed for Linux, it provides a timeline-based editing workflow for video, aud
 - Independent preview volume and mute controls.
 - Automatic preview invalidation after timeline edits.
 - Timeline playhead auto-scroll during playback.
+- Thumbnails in the media bin, cached on disk.
+- Proxy preview: large or heavy videos get a small, fast copy for smooth editing (toggle in the toolbar). Export and Render Preview always use the original files.
+- Persistent cache for thumbnails, waveforms and proxies (limited to 5 GB, oldest files are removed automatically; "Clear cache" button in the toolbar).
 
 ### Audio
 - Audio waveform visualization in the timeline.
