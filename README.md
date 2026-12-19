@@ -1,10 +1,21 @@
 # Veggix Home 0.9.0
 
-**Quality & Editing Improvements Edition**
+**Version 0.9.0** — multi-select, clip speed and transform, export presets, media cache and proxy preview. See the [changelog](CHANGELOG.md).
 
 Veggix Home is a multi-track desktop video editor built with Electron, JavaScript, MLT and FFmpeg.
 
 Designed for Linux, it provides a timeline-based editing workflow for video, audio, images, colors and text.
+
+## What's new in 0.9.0
+
+- Multi-selection and clip copy / cut / paste.
+- Clip speed (0.25×–4×), reverse, and a Transform / Crop section in the Inspector.
+- Export presets: YouTube, Web 720p, Vertical, Square, Audio only (MP3 / WAV) and Animated GIF.
+- Disk cache for thumbnails, waveforms and proxies, plus proxy preview for heavy videos.
+- Error log, safer project saving and automatic migration of older projects.
+- Automatic `.deb` / AppImage builds on GitHub.
+
+Full list: [CHANGELOG.md](CHANGELOG.md).
 
 ## Features
 
@@ -58,10 +69,11 @@ Designed for Linux, it provides a timeline-based editing workflow for video, aud
 - MP4, MKV and WebM output.
 - Balanced and High rendering quality profiles.
 - H.264 hardware encoding through VAAPI when supported.
+- Export presets (see below), including audio-only and animated GIF.
 
 ## Rendering engines
 
-Veggix Home 0.9.0 provides two rendering options.
+Veggix Home provides two rendering options.
 
 ### MLT — Recommended
 
@@ -86,7 +98,7 @@ Use FFmpeg when:
 - You want to export to MKV or WebM.
 - MLT or VAAPI is unavailable on your system.
 
-Render Preview continues to use FFmpeg.
+Render Preview continues to use FFmpeg. The **Audio only** and **Animated GIF** presets always use FFmpeg, and so do clip speed, reverse, crop and non-uniform scale.
 
 ### Current MLT limitations
 
@@ -96,6 +108,26 @@ Render Preview continues to use FFmpeg.
 - Transitions, animated keyframes and other advanced features may require the FFmpeg renderer.
 
 The MLT renderer uses CPU-based filters and compositing. VAAPI hardware encoding is a separate capability; not every video effect is GPU accelerated.
+
+## Export presets
+
+Open **Render / Export** and choose a preset:
+
+| Preset | Output |
+|---|---|
+| Custom | Project resolution and FPS, MP4 / MKV / WebM |
+| YouTube 1080p | MP4, shorter side 1080 px, project aspect kept, high quality |
+| Web 720p | Small MP4, shorter side 720 px |
+| Vertical | MP4 1080×1920 for TikTok, Reels and Shorts (a landscape project gets black bars; set the project to 1080 × 1920 for a full frame) |
+| Square | MP4 1080×1080 |
+| Audio only | MP3 192 kbps or WAV; mixes audio clips and the sound of video clips |
+| Animated GIF | 480 px on the long edge, 15 FPS, up to 60 seconds, no sound |
+
+## Files and logs
+
+- Error log: `~/.config/veggix-vegas/logs/veggix.log`. Attach it when reporting a problem.
+- Cache (thumbnails, waveforms, proxies): `~/.config/veggix-vegas/cache/`, limited to 5 GB; use **Clear cache** in the toolbar to empty it.
+- Projects are `.vgx` files (JSON). Older projects are migrated automatically when opened; projects saved by 0.9.0 cannot be opened by older versions.
 
 ## Platform
 
@@ -198,13 +230,16 @@ Build artifacts are written to the `dist/` directory.
 
 ## Tests
 
-Run the automated tests:
+Unit tests (need Node.js only, and `melt` / `ffmpeg` for a few of them):
 
 ```bash
-node tests/mlt-encoding.test.js
-node tests/frame-navigation.test.js
-node tests/audio-waveform.test.js
-node tests/mlt-adapter.test.js
+npm test
+```
+
+UI and render tests, which start the real application and run real exports (need `ffmpeg`, `melt` and, on a machine without a display, `xvfb`):
+
+```bash
+xvfb-run -a npm run test:ui
 ```
 
 Run the MLT adapter integration test:
@@ -230,9 +265,19 @@ node --check src/engine/mlt-adapter.js
 - `src/css/` — Application styles.
 - `src/js/` — User interface and editing logic.
 - `src/engine/` — Rendering, encoding and audio processing modules.
-- `tests/` — Automated tests.
+- `tests/` — Automated unit tests.
+- `docs/` — Documentation and development history.
+- `.github/workflows/` — CI and release automation.
 - `scripts/` — Development and integration test scripts.
 - `build/` — Application build resources and icons.
+
+## Releases
+
+Pushing a tag such as `v0.9.0` (it must match `version` in `package.json`) runs the **Release** workflow on GitHub Actions: it runs all tests, builds the `.deb` and AppImage packages and attaches them, with SHA-256 checksums, to a GitHub Release. The `.deb` depends on `ffmpeg` and `melt`, which `apt` installs automatically. Every push to `main` and every pull request runs the **CI** workflow (unit tests and UI/render tests).
+
+```bash
+git tag v0.9.0 && git push origin v0.9.0
+```
 
 ## Checksums
 
@@ -244,12 +289,4 @@ Verify downloaded files against these checksums before installation.
 
 ## License
 
-ISC
-
-## Releases
-
-Pushing a tag such as `v0.9.0` (it must match `version` in `package.json`) runs the **Release** workflow on GitHub Actions: it runs all tests, builds the `.deb` and AppImage packages and attaches them, with SHA-256 checksums, to a GitHub Release. The `.deb` depends on `ffmpeg` and `melt`, which `apt` installs automatically. Every push to `main` and every pull request runs the **CI** workflow (unit tests and UI/render tests).
-
-```bash
-git tag v0.9.0 && git push origin v0.9.0
-```
+MIT — see [LICENSE](LICENSE).

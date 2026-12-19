@@ -1,0 +1,40 @@
+# Changelog
+
+All notable changes to Veggix Home. Older notes (0.5.0 and the MLT development notes) are in [`docs/history/`](docs/history/).
+
+## 0.9.0
+
+### Editing
+- **Multi-selection** (Ctrl+click or a box drag on empty track space), with move, delete, ripple delete, split and duplicate for several clips at once. **Copy, cut and paste** of clips (Ctrl+C / Ctrl+X / Ctrl+V) at the playhead, and Ctrl+A.
+- **Clip speed** 0.25×–4× (audio keeps its pitch) and **reverse** (up to 10 s per video clip).
+- **Transform** in the Inspector: position, scale, rotation, horizontal/vertical flip and crop. Crop and different X/Y scale need the FFmpeg renderer.
+
+### Export
+- **Export presets** in the Render dialog: YouTube 1080p, Web 720p, Vertical 1080×1920, Square 1080×1080, Audio only (MP3 / WAV) and Animated GIF (480 px, 15 FPS, up to 60 s). Text sizes scale with the output size.
+- FFmpeg export writes the clip summary and filter graph to the log, which makes problems easier to diagnose.
+
+### Performance
+- Persistent **cache** for thumbnails, waveforms and preview proxies (up to 5 GB, pruned automatically, "Clear cache" button).
+- **Proxy preview** for large or heavy videos (toggle in the toolbar). Export always uses the original files.
+
+### Reliability
+- Error log at `~/.config/veggix-vegas/logs/veggix.log`.
+- Safer project open/save with a versioned project format (`.vgx`, version 7) and automatic migration of older projects. Projects saved by 0.9.0 cannot be opened by older versions, which refuse newer formats instead of damaging them.
+
+### Packaging and development
+- **GitHub Actions**: tests on every push and pull request; a tag such as `v0.9.0` builds the `.deb` and AppImage and publishes them with SHA-256 checksums.
+- The `.deb` now depends on `ffmpeg` and `melt`, so `apt` installs them automatically.
+- Release files are named `Veggix-Home-<version>-<arch>.<ext>` (no spaces).
+- Documentation reorganised: old development notes moved to `docs/history/`.
+
+## 0.8.0
+Quality & editing improvements: MLT renderer as the default export engine, audio waveforms, frame-by-frame navigation, render quality profiles and VAAPI hardware encoding.
+
+## 0.7.0
+Performance & stability: MLT adapter improvements and test suite.
+
+## 0.6.0
+Early MLT renderer integration and MIT license.
+
+## 0.5.0
+See [`docs/history/CHANGELOG-0.5.0.md`](docs/history/CHANGELOG-0.5.0.md).
