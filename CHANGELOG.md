@@ -4,6 +4,7 @@ All notable changes to Veggix Home. Older notes (0.5.0 and the MLT development n
 
 ## 0.9.1
 
+- Two video tutorials are linked from the README.
 - All messages in the interface are now in English: the notes under the export presets and the warnings of the MLT renderer were partly in Serbian.
 - Fixed the version shown in the footer of the window (it still said 0.6.0). A test now checks that the version in the window matches `package.json` and `CHANGELOG.md`.
 
