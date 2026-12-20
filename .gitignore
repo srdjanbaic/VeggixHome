@@ -17,3 +17,9 @@ preview-backup*/
 
 # Local development backups
 backup-*/
+
+# Snap build
+*.snap
+parts/
+prime/
+stage/

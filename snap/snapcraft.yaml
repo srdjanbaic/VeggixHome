@@ -1,0 +1,64 @@
+# Snap za Veggix Home (lokalni build za testiranje).
+# Gradi se iz već spakovane aplikacije (dist/linux-unpacked), vidi scripts/build-snap.sh i docs/SNAP.md.
+name: veggix-home
+title: Veggix Home
+version: '0.9.3'   # mora da se poklapa sa package.json (proverava tests/version.test.js)
+summary: Free video editor for Linux (MLT + FFmpeg)
+description: |
+  Veggix Home is a free and open source video editor for Linux. It has a
+  multi-track timeline, titles, transitions, color and audio tools, keyframes,
+  and exports with MLT or FFmpeg (MP4, GIF, MP3, WAV).
+license: MIT
+website: https://github.com/srdjanbaic/VeggixHome
+source-code: https://github.com/srdjanbaic/VeggixHome
+issues: https://github.com/srdjanbaic/VeggixHome/issues
+
+base: core24
+grade: stable
+confinement: strict
+
+platforms:
+  amd64:
+
+apps:
+  veggix-home:
+    command: app/veggix-vegas --no-sandbox
+    extensions: [gnome]
+    plugs:
+      - home
+      - removable-media
+      - network
+      - audio-playback
+      - browser-support
+    environment:
+      TMPDIR: $XDG_RUNTIME_DIR
+      # Programi iz stage-packages su u $SNAP/usr, pa MLT i frei0r moraju da znaju gde su moduli.
+      MLT_REPOSITORY: $SNAP/usr/lib/x86_64-linux-gnu/mlt-7
+      MLT_DATA: $SNAP/usr/share/mlt-7
+      MLT_PROFILES_PATH: $SNAP/usr/share/mlt-7/profiles
+      FREI0R_PATH: $SNAP/usr/lib/x86_64-linux-gnu/frei0r-1:$SNAP/usr/lib/frei0r-1
+
+parts:
+  app:
+    plugin: dump
+    source: dist/linux-unpacked
+    organize:
+      '*': app/
+    prime:
+      - -app/chrome-sandbox
+
+  runtime-tools:
+    plugin: nil
+    stage-packages:
+      - ffmpeg
+      - melt
+      - frei0r-plugins
+      - fonts-dejavu-core
+      - libnss3
+      - libnspr4
+      - libxss1
+      - libxtst6
+      - libsecret-1-0
+      - libatomic1
+      - libasound2t64
+      - libgbm1

@@ -12,6 +12,7 @@
     "start": "electron .",
     "dist:deb": "electron-builder --linux deb",
     "dist:appimage": "electron-builder --linux AppImage",
+    "dist:dir": "electron-builder --linux dir",
     "dist:linux": "electron-builder --linux deb AppImage",
     "test": "for t in tests/*.test.js; do node \"$t\" || exit 1; done",
     "test:ui": "electron --no-sandbox scripts/ui-test-timeline.js && electron --no-sandbox scripts/ui-test-speed.js && electron --no-sandbox scripts/ui-test-transform.js && electron --no-sandbox scripts/ui-test-presets.js && electron --no-sandbox scripts/ui-test-text-keyframes.js"

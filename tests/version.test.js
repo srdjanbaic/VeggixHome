@@ -15,4 +15,10 @@ for (const v of shown) assert.strictEqual(v, version, `index.html shows ${v}, pa
 
 assert.ok(new RegExp(`^## ${version.replace(/\./g, '\\.')}$`, 'm').test(fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8')), 'CHANGELOG.md has no section for ' + version);
 
+const snapYaml = path.join(root, 'snap', 'snapcraft.yaml');
+if (fs.existsSync(snapYaml)) {
+  const m = fs.readFileSync(snapYaml, 'utf8').match(/^version: '([^']+)'/m);
+  assert.ok(m && m[1] === version, 'snap/snapcraft.yaml version must be ' + version);
+}
+
 console.log('version tests passed');

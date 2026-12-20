@@ -2,6 +2,10 @@
 
 All notable changes to Veggix Home. Older notes (0.5.0 and the MLT development notes) are in [`docs/history/`](docs/history/).
 
+## Unreleased
+
+- Local snap build for testing (`snap/snapcraft.yaml`, `scripts/build-snap.sh`, `docs/SNAP.md`); `npm run dist:dir` builds the unpacked app. Nothing is published on the Snap Store yet.
+
 ## 0.9.3
 
 - Text clips can now be animated with keyframes: Position X, Position Y and Opacity (Keyframe Animation section in the Inspector, same Add / Update, Remove, Previous and Next buttons as for video). They work in the preview, in the MLT renderer and in the FFmpeg renderer.

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Veggix Home
+Comment=Free video editor for Linux (MLT + FFmpeg)
+Exec=veggix-home %U
+Icon=${SNAP}/meta/gui/veggix-home.png
+Terminal=false
+Categories=AudioVideo;Video;AudioVideoEditing;
+StartupWMClass=Veggix Home
