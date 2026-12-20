@@ -5,6 +5,7 @@ All notable changes to Veggix Home. Older notes (0.5.0 and the MLT development n
 ## Unreleased
 
 - Local snap build for testing (`snap/snapcraft.yaml`, `scripts/build-snap.sh`, `docs/SNAP.md`); `npm run dist:dir` builds the unpacked app. Nothing is published on the Snap Store yet.
+- Snap fixes found while testing the snap: ffmpeg needs `libblas`/`liblapack`, MLT text needs the Qt plugin path (offscreen platform), and the snap has a `contact` link.
 
 ## 0.9.3
 
