@@ -6,6 +6,7 @@ All notable changes to Veggix Home. Older notes (0.5.0 and the MLT development n
 
 - Text clips can now be animated with keyframes: Position X, Position Y and Opacity (Keyframe Animation section in the Inspector, same Add / Update, Remove, Previous and Next buttons as for video). They work in the preview, in the MLT renderer and in the FFmpeg renderer.
 - Ctrl+D now duplicates the selected clip while the cursor is in a text field of the Inspector (before, the shortcut was ignored there).
+- README: text fades and text opacity keyframes need a recent MLT (older versions ignore them); the new text test skips that check on such MLT versions.
 - README: keyframes are rendered by the MLT renderer; the FFmpeg renderer applies them only to text clips.
 
 ## 0.9.2

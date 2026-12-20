@@ -107,6 +107,7 @@ Render Preview continues to use FFmpeg. The **Audio only** and **Animated GIF** 
 ### Current MLT limitations
 
 - Text shadow is not supported by the current MLT text mapping.
+- Text fades and text opacity keyframes need an MLT version whose text filter has an opacity setting (the version in Debian 13 has it; older ones such as MLT 7.4 in Ubuntu 22.04 show the text without fading). Position keyframes work everywhere.
 - Text outline is limited to 3 px in the current MLT mapping.
 - Some effect strengths may look different between rendering engines.
 - Keyframes are rendered by the MLT renderer (the default). The FFmpeg renderer applies keyframes only to text clips (position and opacity); keyframes on video, image and audio clips are ignored there.

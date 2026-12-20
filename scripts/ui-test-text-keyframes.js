@@ -15,6 +15,11 @@ const W = 640, H = 360;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
 const check = (name, cond, extra) => results.push((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : ' :: ' + JSON.stringify(extra)));
+// qtext dobija svojstvo "opacity" tek u novijim MLT verzijama (npr. Ubuntu 22.04 sa melt 7.4 ga nema);
+// bez njega ni fade-ovi teksta ne rade, pa se provera providnosti preskače.
+function mltTextHasOpacity() {
+  try { return /identifier:\s*opacity/.test(execFileSync('melt', ['-query', 'filter=qtext'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })); } catch { return false; }
+}
 function hasMelt() { try { execFileSync('melt', ['-version'], { stdio: 'ignore' }); return true; } catch { return false; } }
 
 function frameOf(video, seconds) {
@@ -122,6 +127,7 @@ app.whenReady().then(async () => {
       { property: 'opacity', time: 0, value: 0 }, { property: 'opacity', time: 1, value: 1 }
     ];
     for (const engine of engines) {
+      if (engine === 'mlt' && !mltTextHasOpacity()) { results.push('SKIP mlt: this MLT version has no qtext opacity, text fades and opacity keyframes are not rendered'); continue; }
       const r = await render(engine, 'op', [bg, title({ keyframes: opKeys })]);
       if (!r.res.ok) { check(`${engine} renders text with opacity keyframes`, false, r.res); continue; }
       const a = stats(frameOf(r.out, 0.04)), b = stats(frameOf(r.out, 2));
