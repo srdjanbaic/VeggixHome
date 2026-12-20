@@ -62,3 +62,17 @@ parts:
       - libatomic1
       - libasound2t64
       - libgbm1
+      # ffmpeg traži libblas.so.3 i liblapack.so.3. Na Ubuntuu ih pravi update-alternatives,
+      # što snapcraft ne pokreće, pa se linkovi prave ručno u override-prime.
+      - libblas3
+      - liblapack3
+    override-prime: |
+      craftctl default
+      libdir="$CRAFT_PRIME/usr/lib/x86_64-linux-gnu"
+      [ -e "$libdir/libblas.so.3" ] || ln -s blas/libblas.so.3 "$libdir/libblas.so.3"
+      [ -e "$libdir/liblapack.so.3" ] || ln -s lapack/liblapack.so.3 "$libdir/liblapack.so.3"
+      # Provera: ispiši biblioteke koje nedostaju ffmpeg-u, ffprobe-u, melt-u i MLT modulima.
+      export LD_LIBRARY_PATH="$libdir:$CRAFT_PRIME/usr/lib"
+      for f in "$CRAFT_PRIME"/usr/bin/ffmpeg "$CRAFT_PRIME"/usr/bin/ffprobe "$CRAFT_PRIME"/usr/bin/melt "$libdir"/mlt-7/*.so; do
+        ldd "$f" 2>/dev/null | grep "not found" | sed "s|^|MISSING in $(basename "$f"): |" || true
+      done
