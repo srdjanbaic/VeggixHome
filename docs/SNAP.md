@@ -1,6 +1,6 @@
 # Snap build (local test)
 
-The snap is not published yet. This is a local build for testing.
+The snap is published on the Snap Store as `veggix-home` (`sudo snap install veggix-home`). This page describes how to build it locally for testing.
 The snap name `veggix-home` is registered to the project owner on the Snap Store.
 
 ## Tools (Debian 13)

@@ -147,6 +147,14 @@ Download the latest release:
 
 https://github.com/srdjanbaic/VeggixHome/releases/tag/v0.9.3
 
+### Snap Store
+
+```bash
+sudo snap install veggix-home
+```
+
+The snap includes FFmpeg and MLT, so nothing else is needed. It is sandboxed: it can read and write files in your home folder (not hidden folders). To use another disk or a USB drive, allow it once with `sudo snap connect veggix-home:removable-media`. Settings, cache and logs of the snap are stored in `~/snap/veggix-home/current/.config/veggix-vegas/`, separate from the `.deb` and AppImage versions.
+
 ### Debian package
 
 Install the `.deb` package:
