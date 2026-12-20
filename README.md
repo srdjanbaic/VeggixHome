@@ -1,6 +1,6 @@
-# Veggix Home 0.9.2
+# Veggix Home 0.9.3
 
-**Version 0.9.2** — undo/redo refresh the preview; 0.9.1 had English-only interface messages and a corrected version label; 0.9.0 added multi-select, clip speed and transform, export presets, media cache and proxy preview. See the [changelog](CHANGELOG.md).
+**Version 0.9.3** — keyframes for text clips (position and opacity) and Ctrl+D while typing; 0.9.2 made undo/redo refresh the preview; 0.9.1 had English-only interface messages and a corrected version label; 0.9.0 added multi-select, clip speed and transform, export presets, media cache and proxy preview. See the [changelog](CHANGELOG.md).
 
 Veggix Home is a multi-track desktop video editor built with Electron, JavaScript, MLT and FFmpeg.
 
@@ -27,7 +27,7 @@ Full list: [CHANGELOG.md](CHANGELOG.md).
 - Multi-track video, audio, image, color and text layers.
 - Clip selection, positioning, trimming, splitting and duplication.
 - Multi-selection: Ctrl+click or drag a box on empty track space; move, delete, ripple delete, split and duplicate several clips at once.
-- Transform in the Inspector: position, scale (5–400%), rotation, horizontal/vertical flip and crop. Position and scale can also be animated with keyframes. Crop and different X/Y scale need the FFmpeg renderer; MLT reports them as unsupported. Clips with a transform have no black letterbox bars, so the track below shows through (picture-in-picture).
+- Transform in the Inspector: position, scale (5–400%), rotation, horizontal/vertical flip and crop. Position and scale can also be animated with keyframes (also volume, opacity and color). Text clips can be animated too: position and opacity. Crop and different X/Y scale need the FFmpeg renderer; MLT reports them as unsupported. Clips with a transform have no black letterbox bars, so the track below shows through (picture-in-picture).
 - Clip speed (0.25×–4×, slow motion and fast forward, audio follows with pitch kept) and reverse, set in the Inspector. Slowing a clip makes it longer, speeding it up makes it shorter. Reverse preview is choppy; export and Render Preview are smooth (limit 10 s per video clip). Speed and reverse need the FFmpeg renderer; the MLT renderer reports them as unsupported.
 - Export presets in the Render dialog: YouTube 1080p, Web 720p (small MP4), Vertical 1080×1920 (TikTok / Reels / Shorts), Square 1080×1080, Audio only (MP3 192 kbps or lossless WAV; mixes audio clips and the sound of video clips) and Animated GIF (480 px, 15 FPS, up to 60 s). Video presets set the output size and quality; text sizes scale with the output size. Audio and GIF presets use the FFmpeg renderer.
 - Copy, cut and paste clips (Ctrl+C / Ctrl+X / Ctrl+V) at the playhead, keeping relative timing and tracks. Ctrl+A selects all.
@@ -109,7 +109,8 @@ Render Preview continues to use FFmpeg. The **Audio only** and **Animated GIF** 
 - Text shadow is not supported by the current MLT text mapping.
 - Text outline is limited to 3 px in the current MLT mapping.
 - Some effect strengths may look different between rendering engines.
-- Transitions, animated keyframes and other advanced features may require the FFmpeg renderer.
+- Keyframes are rendered by the MLT renderer (the default). The FFmpeg renderer applies keyframes only to text clips (position and opacity); keyframes on video, image and audio clips are ignored there.
+- Transitions and other advanced features may require the FFmpeg renderer.
 
 The MLT renderer uses CPU-based filters and compositing. VAAPI hardware encoding is a separate capability; not every video effect is GPU accelerated.
 
@@ -143,14 +144,14 @@ Open **Render / Export** and choose a preset:
 
 Download the latest release:
 
-https://github.com/srdjanbaic/VeggixHome/releases/tag/v0.9.2
+https://github.com/srdjanbaic/VeggixHome/releases/tag/v0.9.3
 
 ### Debian package
 
 Install the `.deb` package:
 
 ```bash
-sudo apt install "./Veggix-Home-0.9.2-amd64.deb"
+sudo apt install "./Veggix-Home-0.9.3-amd64.deb"
 ```
 
 ### AppImage
@@ -158,8 +159,8 @@ sudo apt install "./Veggix-Home-0.9.2-amd64.deb"
 Make the AppImage executable and launch it:
 
 ```bash
-chmod +x "Veggix-Home-0.9.2-x86_64.AppImage"
-./"Veggix-Home-0.9.2-x86_64.AppImage"
+chmod +x "Veggix-Home-0.9.3-x86_64.AppImage"
+./"Veggix-Home-0.9.3-x86_64.AppImage"
 ```
 
 If AppImage reports a missing FUSE library on Debian, install:
@@ -277,15 +278,15 @@ node --check src/engine/mlt-adapter.js
 
 ## Releases
 
-Pushing a tag such as `v0.9.2` (it must match `version` in `package.json`) runs the **Release** workflow on GitHub Actions: it runs all tests, builds the `.deb` and AppImage packages and attaches them, with SHA-256 checksums, to a GitHub Release. The `.deb` depends on `ffmpeg` and `melt`, which `apt` installs automatically. Every push to `main` and every pull request runs the **CI** workflow (unit tests and UI/render tests).
+Pushing a tag such as `v0.9.3` (it must match `version` in `package.json`) runs the **Release** workflow on GitHub Actions: it runs all tests, builds the `.deb` and AppImage packages and attaches them, with SHA-256 checksums, to a GitHub Release. The `.deb` depends on `ffmpeg` and `melt`, which `apt` installs automatically. Every push to `main` and every pull request runs the **CI** workflow (unit tests and UI/render tests).
 
 ```bash
-git tag v0.9.2 && git push origin v0.9.2
+git tag v0.9.3 && git push origin v0.9.3
 ```
 
 ## Checksums
 
-SHA256 checksums for the 0.9.2 release packages are provided in:
+SHA256 checksums for the 0.9.3 release packages are provided in:
 
 `SHA256SUMS.txt`
 

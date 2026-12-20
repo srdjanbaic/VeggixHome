@@ -683,9 +683,11 @@ function renderInspector(){
   out+='<div class="inspector-note">Crop needs the FFmpeg renderer. Animate position and scale with keyframes below.</div>';
  }
 
- if(['video','image','audio'].includes(c.type)){
+ if(['video','image','audio','text'].includes(c.type)){
   const properties=c.type==='audio'
    ?[{id:'volume',name:'Volume'}]
+   :c.type==='text'
+   ?[{id:'positionX',name:'Position X'},{id:'positionY',name:'Position Y'},{id:'opacity',name:'Opacity'}]
    :[
     {id:'positionX',name:'Position X'},
     {id:'positionY',name:'Position Y'},
@@ -704,6 +706,7 @@ function renderInspector(){
   out+='<div class="inspector-actions"><button id="kf-add" type="button">＋ Add / Update</button><button id="kf-remove" type="button">Remove</button></div>';
   out+='<div class="inspector-actions"><button id="kf-prev" type="button">◀ Previous</button><button id="kf-next" type="button">Next ▶</button></div>';
   out+='<div id="kf-status" class="prop" style="margin-top:8px">No keyframes</div>';
+  if(c.type==='text')out+='<div class="inspector-note">Position keyframes override the Horizontal and Vertical sliders. Values are percent of the frame (50 = center).</div>';
  }
 
  out+='<div class="inspector-actions"><button id="p-delete" type="button">Delete clip</button></div>';
@@ -941,7 +944,7 @@ function renderInspector(){
    const frames=framesForProperty();
    const t=currentTime();
    const fallback={
-    positionX:clipStatic(c,'positionX',50),positionY:clipStatic(c,'positionY',50),
+    positionX:c.type==='text'?clipStatic(c,'textX',50):clipStatic(c,'positionX',50),positionY:c.type==='text'?clipStatic(c,'textY',50):clipStatic(c,'positionY',50),
     scaleX:clipStatic(c,'scaleX',1),scaleY:clipStatic(c,'scaleY',1),
     opacity:1,volume:1,brightness:0,contrast:1,saturation:1
    }[currentProperty()]??0;
@@ -1879,8 +1882,8 @@ function renderTitleOverlay(){
   title.textContent=String(c.text??'');
 
   const align=c.textAlign||'center';
-  const x=Math.max(0,Math.min(100,Number(c.textX??50)));
-  const y=Math.max(0,Math.min(100,Number(c.textY??50)));
+  const x=Math.max(0,Math.min(100,keyframeValue(c,'positionX',Number(c.textX??50))));
+  const y=Math.max(0,Math.min(100,keyframeValue(c,'positionY',Number(c.textY??50))));
 
   title.style.left=x+'%';
   title.style.top=y+'%';
@@ -2917,7 +2920,15 @@ function applySecondsInput(){const value=Number(secondsInput.value);if(Number.is
 secondsInput.addEventListener('change',applySecondsInput);
 secondsInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();applySecondsInput();secondsInput.blur();}});
 document.addEventListener('keydown',e=>{
- if(['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))return;
+ if(['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)){
+  // Ctrl+D duplicira izabrani klip i dok je fokus u polju (npr. u polju za tekst).
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='d'&&selClips().length){
+   e.preventDefault();
+   document.activeElement.blur();
+   duplicateSelected();
+  }
+  return;
+ }
  if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&e.shiftKey){
   e.preventDefault();
   if(state.playing){

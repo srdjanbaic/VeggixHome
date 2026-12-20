@@ -9,6 +9,7 @@ const { createLogger } = require('./src/engine/logger');
 const { saveProjectFile, loadProjectFile } = require('./src/engine/project-format');
 const { clipSpeed, isSpeedChanged, audioSpeedFilters, MAX_REVERSE_SECONDS } = require('./src/engine/clip-speed');
 const { hasTransform, ffmpegContentFilters } = require('./src/engine/clip-transform');
+const { hasTextKeyframes, textKeyframeExpression } = require('./src/engine/text-keyframes');
 const {
   GIF_MAX_SECONDS, clampGifFps, visualTimelineEnd, buildAudioExport, buildGifArgs
 } = require('./src/engine/export-modes');
@@ -955,13 +956,21 @@ async function executeRender(options, progressChannel = 'render:progress') {
         ? clip.textAlign
         : 'center';
 
-      const x = align === 'left'
-        ? `w*${xPercent}/100`
-        : align === 'right'
-          ? `w*${xPercent}/100-text_w`
-          : `w*${xPercent}/100-text_w/2`;
+      // Keyframe-ovi pozicije i providnosti (linearno između tačaka); bez njih važe klizači.
+      const xExpr = hasTextKeyframes(clip, 'positionX')
+        ? textKeyframeExpression(clip, 'positionX', xPercent, 0, 100)
+        : String(xPercent);
+      const yExpr = hasTextKeyframes(clip, 'positionY')
+        ? textKeyframeExpression(clip, 'positionY', yPercent, 0, 100)
+        : String(yPercent);
 
-      const y = `h*${yPercent}/100-text_h/2`;
+      const x = align === 'left'
+        ? `w*(${xExpr})/100`
+        : align === 'right'
+          ? `w*(${xExpr})/100-text_w`
+          : `w*(${xExpr})/100-text_w/2`;
+
+      const y = `h*(${yExpr})/100-text_h/2`;
 
       const fadeIn = Math.min(
         clip.duration,
@@ -985,16 +994,21 @@ async function executeRender(options, progressChannel = 'render:progress') {
         alpha = `min(1,max(0,(${end}-t)/${fadeOut}))`;
       }
 
+      if (hasTextKeyframes(clip, 'opacity')) {
+        alpha = `(${alpha})*(${textKeyframeExpression(clip, 'opacity', 1, 0, 1)})`;
+      }
+
       // FFmpeg expression commas moraju biti escape-ovane.
-      alpha = alpha.replace(/,/g, '\\,');
+      const escapeCommas = value => value.replace(/,/g, '\\,');
+      alpha = escapeCommas(alpha);
 
       const options = [
         `fontfile='${escapeFilterPath(fontFile)}'`,
         `textfile='${escapeFilterPath(textFile)}'`,
         `fontsize=${fontSize}`,
         `fontcolor=0x${safeColor(clip.fontColor, 'ffffff')}`,
-        `x=${x}`,
-        `y=${y}`,
+        `x='${escapeCommas(x)}'`,
+        `y='${escapeCommas(y)}'`,
         `alpha='${alpha}'`,
         `enable='between(t,${clip.start},${end})'`,
         `borderw=${Math.max(0, Math.min(20, Number(clip.outlineWidth) || 0))}`,

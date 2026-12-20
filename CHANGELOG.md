@@ -2,6 +2,12 @@
 
 All notable changes to Veggix Home. Older notes (0.5.0 and the MLT development notes) are in [`docs/history/`](docs/history/).
 
+## 0.9.3
+
+- Text clips can now be animated with keyframes: Position X, Position Y and Opacity (Keyframe Animation section in the Inspector, same Add / Update, Remove, Previous and Next buttons as for video). They work in the preview, in the MLT renderer and in the FFmpeg renderer.
+- Ctrl+D now duplicates the selected clip while the cursor is in a text field of the Inspector (before, the shortcut was ignored there).
+- README: keyframes are rendered by the MLT renderer; the FFmpeg renderer applies them only to text clips.
+
 ## 0.9.2
 
 - Undo and redo now refresh the video preview right away (before, the picture kept showing the undone effect until the next seek).

@@ -397,9 +397,19 @@ function clipFiltersXml(clip, index) {
     const background = p.background ? (p.backgroundColor || '#000000') : '0x00000000';
     const weight = p.bold ? 700 : 400;
     const fade = clipOpacityCurve(clip);
+    // Keyframe-ovi pozicije (positionX / positionY u % okvira) pomeraju tekst; bez njih važe klizači.
+    const animatedPosition = hasKeyframes(clip, ['positionX', 'positionY']);
+    const geometry = animatedPosition
+      ? frameSamples(clip, ['positionX', 'positionY']).map(frame => {
+        const seconds = frame / clip.fps;
+        const fx = clamp(keyframeValueAt(p, 'positionX', seconds, number(p.textX, 50)), 0, 100) - 50;
+        const fy = clamp(keyframeValueAt(p, 'positionY', seconds, number(p.textY, 50)), 0, 100) - 50;
+        return `${frame}=${fmt(fx)}%/${fmt(fy)}%:100%x100%:100%`;
+      }).join(';')
+      : `${fmt(x)}%/${fmt(y)}%:100%x100%:100%`;
     const qtext = {
       argument: p.text || '',
-      geometry: `${fmt(x)}%/${fmt(y)}%:100%x100%:100%`,
+      geometry,
       family: p.fontFamily || 'DejaVu Sans',
       size: Math.max(8, Math.min(500, Math.round(number(p.fontSize, 64)))),
       weight,
