@@ -2,12 +2,35 @@
 # Gradi se iz već spakovane aplikacije (dist/linux-unpacked), vidi scripts/build-snap.sh i docs/SNAP.md.
 name: veggix-home
 title: Veggix Home
+icon: snap/gui/veggix-home.png
 version: '0.9.3'   # mora da se poklapa sa package.json (proverava tests/version.test.js)
 summary: Free video editor for Linux (MLT + FFmpeg)
 description: |
-  Veggix Home is a free and open source video editor for Linux. It has a
-  multi-track timeline, titles, transitions, color and audio tools, keyframes,
-  and exports with MLT or FFmpeg (MP4, GIF, MP3, WAV).
+  Veggix Home is a free and open source video editor for Linux, made for
+  quick, clean edits without a complicated workflow.
+
+  Edit
+  - Multi-track timeline for video, images, color clips, text and audio
+  - Trim, split, duplicate, ripple delete, multi-select, copy and paste
+  - Clip speed and reverse, crop, rotation, flip, picture-in-picture
+  - Keyframe animation for position, scale, opacity and volume, also for text
+  - Titles with fades, shadow, outline and background box
+  - Crossfades and fades, markers, undo and redo, autosave and recovery
+
+  Look and sound
+  - Brightness, contrast, saturation, sharpen, vignette, grayscale and sepia
+  - Audio waveforms, volume, fades and mixing of several audio tracks
+  - Proxy preview for smooth editing of large videos
+
+  Export
+  - MLT or FFmpeg renderer, MP4 (H.264), MKV, WebM, MP3, WAV and animated GIF
+  - Presets for YouTube 1080p, Web 720p, vertical 1080x1920 (Shorts, Reels,
+    TikTok) and square video
+
+  FFmpeg and MLT are included in the snap. The snap can read and write files
+  in your home folder; for other disks run:
+  sudo snap connect veggix-home:removable-media
+
 license: MIT
 website: https://github.com/srdjanbaic/VeggixHome
 source-code: https://github.com/srdjanbaic/VeggixHome
