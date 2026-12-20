@@ -36,6 +36,10 @@ apps:
       MLT_REPOSITORY: $SNAP/usr/lib/x86_64-linux-gnu/mlt-7
       MLT_DATA: $SNAP/usr/share/mlt-7
       MLT_PROFILES_PATH: $SNAP/usr/share/mlt-7/profiles
+      # MLT crta tekst preko Qt-a. Qt u snapu ne zna gde su dodaci, pa mu se putanja daje ručno,
+      # a offscreen režim ne traži vezu sa ekranom.
+      QT_PLUGIN_PATH: $SNAP/usr/lib/x86_64-linux-gnu/qt5/plugins
+      QT_QPA_PLATFORM: offscreen
       FREI0R_PATH: $SNAP/usr/lib/x86_64-linux-gnu/frei0r-1:$SNAP/usr/lib/frei0r-1
 
 parts:
