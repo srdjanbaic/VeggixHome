@@ -2,8 +2,13 @@
 
 All notable changes to Veggix Home. Older notes (0.5.0 and the MLT development notes) are in [`docs/history/`](docs/history/).
 
-## Unreleased
+## 0.9.4
 
+- Render Preview can render only a selected part of the timeline, like the loop region in Vegas Pro: drag on the time ruler while holding Shift, or press `I` and `O` at the playhead to set the start and the end. The range is shown on the timeline and next to the Render Preview button; double-click the ruler or click the label to clear it, and then Render Preview renders the whole project again. The clips are cut the same way as with Split (speed, reverse, keyframes, fades), so the range looks like the same part of the full project.
+- When you click or drag on the ruler to go back (or forward) while the project is playing, the video now jumps to the new position together with the audio. Before, only the audio moved and the video kept running from the old position.
+- Closing the window (X button, Alt+F4, Ctrl+Q) now asks whether to save the project if it has unsaved changes (Save, Don't Save, Cancel).
+- Rendered preview: Stop now stops the preview (before, it kept playing and restarted from the beginning on the next key press), and other keys can no longer start it by accident. At the end the preview stays loaded instead of being discarded, so Play simply starts it again.
+- New test `tests/preview-range.test.js`.
 - Local snap build for testing (`snap/snapcraft.yaml`, `scripts/build-snap.sh`, `docs/SNAP.md`); `npm run dist:dir` builds the unpacked app. Version 0.9.3 is published on the Snap Store (`sudo snap install veggix-home`).
 - Snap fixes found while testing the snap: ffmpeg needs `libblas`/`liblapack`, MLT text needs the Qt plugin path (offscreen platform), and the snap has a `contact` link.
 

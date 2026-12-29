@@ -587,7 +587,7 @@ for(let i=0;i<=tickCount;i++){
   };
   handle.addEventListener('pointermove',move);handle.addEventListener('pointerup',up,{once:true});
  }));
- });let x=75+state.playhead*pxPerSec();$('#playhead').style.left=x+'px';
+ });let x=75+state.playhead*pxPerSec();$('#playhead').style.left=x+'px';updateRangeOverlay();
 const scroll=$('#timeline-scroll');
 if(scroll){
  const margin=90;
@@ -1030,15 +1030,34 @@ let renderPreviewReady=false;
 let renderPreviewActive=false;
 let renderPreviewUrl=null;
 let renderPreviewFingerprint=null;
+// Part of the timeline covered by the current rendered preview (null = the whole project).
+let renderPreviewRange=null;
+state.range=null; // selected range {start,end} in seconds; Render Preview renders only this part
+
+function previewRangeBounds(){
+ const r=state.range;
+ if(!r)return null;
+ const total=duration();
+ const start=Math.max(0,Math.min(total,Math.min(r.start,r.end)));
+ const end=Math.max(0,Math.min(total,Math.max(r.start,r.end)));
+ return end-start>=0.05?{start,end}:null;
+}
+const renderPreviewOffset=()=>renderPreviewRange?renderPreviewRange.start:0;
+const renderPreviewEnd=()=>renderPreviewRange?renderPreviewRange.end:duration();
 
 function currentTimelineFingerprint(){
  return JSON.stringify({
+  range:previewRangeBounds(),
   clips:state.clips,
   tracks:state.tracks,
   media:state.media.map(m=>({path:m.path,type:m.type})),
   fps:Number($('#fps').value),
   resolution:$('#resolution').value
  });
+}
+
+function idleRenderPreviewLabel(){
+ return previewRangeBounds()?'Render Range Preview':'Render Preview';
 }
 
 function setRenderPreviewButton(label,disabled=false,status='idle'){
@@ -1077,11 +1096,17 @@ function syncRenderPreviewPosition(){
   }
   return;
  }
- const maxTime=Number.isFinite(video.duration)?video.duration:duration();
- const target=Math.max(0,Math.min(maxTime,state.playhead));
+ const maxTime=Number.isFinite(video.duration)?video.duration:renderPreviewEnd()-renderPreviewOffset();
+ const target=Math.max(0,Math.min(maxTime,state.playhead-renderPreviewOffset()));
  if(Math.abs((video.currentTime||0)-target)>(0.5/frameRate())){
   try{video.currentTime=target}catch{}
  }
+}
+
+{
+ const rv=document.getElementById('render-preview-video');
+ // The rendered preview may only play while the editor is in the PLAYING state.
+ if(rv)rv.addEventListener('play',()=>{if(!state.playing)rv.pause()});
 }
 
 function activateRenderPreview(){
@@ -1145,12 +1170,14 @@ async function createRenderPreview(){
  renderPreviewBusy=true;
  const fingerprint=currentTimelineFingerprint();
  const clips=JSON.parse(JSON.stringify(state.clips));
+ const range=previewRangeBounds();
  setRenderPreviewButton('Rendering Preview…',true,'rendering');
  $('#play-state').textContent='RENDERING PREVIEW';
 
  try{
   const result=await window.veggix.renderPreview({
    clips,
+   range,
    fps:Number($('#fps').value),
    resolution:$('#resolution').value
   });
@@ -1163,13 +1190,14 @@ async function createRenderPreview(){
    return;
   }
   renderPreviewUrl=result.url;
+  renderPreviewRange=range;
   renderPreviewFingerprint=fingerprint;
   renderPreviewReady=true;
   setRenderPreviewButton('Preview Ready',false,'ready');
   activateRenderPreview();
   msg('Render Preview completed');
  }catch(error){
-  setRenderPreviewButton('Render Preview',false,'idle');
+  setRenderPreviewButton(idleRenderPreviewLabel(),false,'idle');
   $('#play-state').textContent='READY';
   msg('Preview render failed: '+error.message);
  }finally{
@@ -1179,7 +1207,23 @@ async function createRenderPreview(){
 
 function render(){const previewInvalidated=invalidateRenderPreviewIfChanged();renderMedia();renderTimeline();renderInspector();$('#project-status').textContent=state.projectName;if(previewInvalidated)previewAtPlayhead()}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function seek(t){state.playhead=Math.max(0,Math.min(duration(),Number(t)||0));renderTimeline();previewAtPlayhead()}
+let forceMediaResync=false;
+// True when a preview <video> must jump to the target time. While paused (or reversed) any drift is corrected;
+// while playing only a real jump is corrected, so normal playback is not interrupted.
+function videoNeedsSeek(video,target,reverse){
+ if(video.readyState<1)return false;
+ const drift=Math.abs((video.currentTime||0)-target);
+ if(drift<=0.5/frameRate())return false;
+ if(video.paused||reverse)return true;
+ return forceMediaResync||drift>0.4;
+}
+function seek(t){
+ state.playhead=Math.max(0,Math.min(duration(),Number(t)||0));
+ renderTimeline();
+ // A jump of the playhead while playing (click on the ruler, going back) must also move the video, not only the audio.
+ forceMediaResync=state.playing;
+ try{previewAtPlayhead()}finally{forceMediaResync=false}
+}
 function seekClip(id){let c=state.clips.find(x=>x.id===id);if(c)seek(c.start)}
 
 function centerTimelineOnPlayhead(){
@@ -1345,8 +1389,7 @@ function renderMultiTrackPreview(clips){
     :0);
 
    if(element.readyState>=1){
-    const drift=Math.abs((element.currentTime||0)-target);
-    if(((!state.playing||c.reverse)&&drift>(0.5/frameRate()))||(state.playing&&!c.reverse&&drift>.5)){
+    if(videoNeedsSeek(element,target,c.reverse)||(state.playing&&!c.reverse&&Math.abs((element.currentTime||0)-target)>.5)){
      try{element.currentTime=target}catch{}
     }
    }else if(!element.dataset.seekPending){
@@ -1801,7 +1844,7 @@ function setSecondaryPreview(c,opacity,transitionType='crossfade'){
 
   const target=clipSrcTime(c);
   applyRate(v,c);
-  if(v.readyState>=1&&v.paused&&Math.abs((v.currentTime||0)-target)>(0.5/frameRate())){
+  if(videoNeedsSeek(v,target,c.reverse)){
    try{v.currentTime=target}catch{}
   }
   if(state.playing&&v.paused&&!c.reverse){
@@ -1922,6 +1965,7 @@ function renderTitleOverlay(){
 function previewAtPlayhead(){
  if(renderPreviewActive){
   if(!invalidateRenderPreviewIfChanged()){
+   if(!state.playing){const rv=$('#render-preview-video');if(rv&&!rv.paused)rv.pause()}
    syncRenderPreviewPosition();
    return;
   }
@@ -2030,7 +2074,7 @@ function previewAtPlayhead(){
    const target=clipSrcTime(underlay);
    applyRate(v,underlay);
 
-   if(v.readyState>=1&&v.paused&&Math.abs((v.currentTime||0)-target)>(0.5/frameRate())){
+   if(videoNeedsSeek(v,target,underlay.reverse)){
     try{v.currentTime=target}catch{}
    }
 
@@ -2079,7 +2123,7 @@ function previewAtPlayhead(){
   }
   const target=clipSrcTime(c);
   applyRate(v,c);
-  if(v.readyState>=1&&v.paused&&Math.abs((v.currentTime||0)-target)>(0.5/frameRate())){
+  if(videoNeedsSeek(v,target,c.reverse)){
    try{v.currentTime=target}catch{}
   }
   applyPreviewFilter(v,c);
@@ -2232,8 +2276,8 @@ function deleteSelected(){
 }
 function undo(){if(!state.history.length)return;state.future.push(JSON.stringify({clips:state.clips,media:state.media,tracks:state.tracks,markers:state.markers}));restore(state.history.pop());msg('Undo')}
 function redo(){if(!state.future.length)return;state.history.push(JSON.stringify({clips:state.clips,media:state.media,tracks:state.tracks,markers:state.markers}));restore(state.future.pop());msg('Redo')}
-async function save(){let data={format:'veggix-vegas',version:7,projectName:state.projectName,fps:Number($('#fps').value),resolution:$('#resolution').value,media:state.media,clips:state.clips,tracks:state.tracks,markers:state.markers};let p=await window.veggix.saveProject(data);if(p){state.projectName=p.split('/').pop();render();msg('Project saved')}}
-async function openProject(){let d=await window.veggix.openProject();if(!d)return;if(d.format!=='veggix-vegas'){msg('Unsupported project file');return}state.media=d.media||[];state.clips=(d.clips||[]).map(c=>({volume:1,brightness:0,contrast:1,saturation:1,sharpen:0,grayscale:0,sepia:0,vignette:0,fadeIn:0,fadeOut:0,audioFadeIn:0,audioFadeOut:0,transition:'none',...c}));state.tracks=d.tracks||state.tracks;state.markers=d.markers||[];state.projectName=d.projectName||'Project';state.fps=d.fps||25;$('#fps').value=state.fps;if(d.resolution)setResolutionOption(d.resolution);state.selected=null;state.playhead=0;state.history=[];state.future=[];render();msg('Project loaded');prepareAllMedia()}
+async function save(){let data={format:'veggix-vegas',version:7,projectName:state.projectName,fps:Number($('#fps').value),resolution:$('#resolution').value,media:state.media,clips:state.clips,tracks:state.tracks,markers:state.markers};let p=await window.veggix.saveProject(data);if(p){state.projectName=p.split('/').pop();render();markProjectSaved();msg('Project saved');return true}return false}
+async function openProject(){let d=await window.veggix.openProject();if(!d)return;if(d.format!=='veggix-vegas'){msg('Unsupported project file');return}state.media=d.media||[];state.clips=(d.clips||[]).map(c=>({volume:1,brightness:0,contrast:1,saturation:1,sharpen:0,grayscale:0,sepia:0,vignette:0,fadeIn:0,fadeOut:0,audioFadeIn:0,audioFadeOut:0,transition:'none',...c}));state.tracks=d.tracks||state.tracks;state.markers=d.markers||[];state.projectName=d.projectName||'Project';state.fps=d.fps||25;$('#fps').value=state.fps;if(d.resolution)setResolutionOption(d.resolution);state.selected=null;state.playhead=0;state.history=[];state.future=[];state.range=null;render();markProjectSaved();rangeChanged();msg('Project loaded');prepareAllMedia()}
 function setResolutionOption(value){
  const select=$('#resolution');
  if(!select)return;
@@ -2319,10 +2363,12 @@ function applyProjectSettings(){
   state.projectName='Untitled project';
   state.history=[];
   state.future=[];
+  state.range=null;
  }
 
  closeProjectSettings();
  render();
+ if(projectSettingsMode==='new'||projectSettingsMode==='startup'){markProjectSaved();rangeChanged()}
  fitPreviewFrame();
  renderTitleOverlay();
  renderTimeline();
@@ -2358,7 +2404,7 @@ function togglePlay(){
    return;
   }
 
-  if(state.playhead>=duration())state.playhead=0;
+  if(state.playhead>=renderPreviewEnd()-0.01||state.playhead<renderPreviewOffset())state.playhead=renderPreviewOffset();
   syncRenderPreviewPosition();
   state.playing=true;
   $('#play-btn').textContent='Ⅱ';
@@ -2399,13 +2445,15 @@ function togglePlay(){
 function stop(){
  state.playing=false;
  lastPlaybackTick=0;
+ const renderVideo=$('#render-preview-video');
+ if(renderVideo)renderVideo.pause();
  $('#video-preview').pause();
  $('#video-preview-b').pause();
  pauseMultiPreviewVideos();
  pauseTimelineAudio();
  $('#play-btn').textContent='▶';
  $('#play-state').textContent='READY';
- seek(0);
+ seek(renderPreviewActive?renderPreviewOffset():0);
 }
 
 let lastPlaybackTick=0;
@@ -2416,25 +2464,21 @@ setInterval(()=>{
  if(renderPreviewActive){
   const video=$('#render-preview-video');
   if(video&&Number.isFinite(video.currentTime)){
-   state.playhead=Math.min(duration(),video.currentTime);
+   state.playhead=Math.min(duration(),renderPreviewOffset()+video.currentTime);
   }
 
   if(video&&(video.ended||
      (Number.isFinite(video.duration)&&video.duration>0&&
       video.currentTime>=video.duration-.04))){
-   state.playhead=duration();
+   // End of the rendered preview: stop on the last frame and keep the preview, so Play starts it again
+   // and Stop / the Render Preview button work as expected.
+   state.playhead=Math.min(duration(),renderPreviewEnd());
    state.playing=false;
    video.pause();
    lastPlaybackTick=0;
 
-   deactivateRenderPreview();
-   renderPreviewReady=false;
-   renderPreviewFingerprint=null;
-   setRenderPreviewButton('Preview Outdated',false,'outdated');
-
    $('#play-btn').textContent='▶';
    $('#play-state').textContent='END';
-   previewAtPlayhead();
   }
 
   renderTimeline();
@@ -2897,7 +2941,19 @@ $('#resolution').onchange=()=>{
 {
  const ruler=$('#ruler');
  let dragging=false;
+ let selecting=false;
+ let rangeAnchor=0;
+ const timeAt=e=>{
+  const r=$('#timeline-inner').getBoundingClientRect();
+  return Math.max(0,Math.min(duration(),(e.clientX-r.left-75)/pxPerSec()));
+ };
  const move=e=>{
+  if(selecting){
+   const t=e.altKey?timeAt(e):snapTime(timeAt(e));
+   state.range={start:Math.min(rangeAnchor,t),end:Math.max(rangeAnchor,t)};
+   updateRangeOverlay();
+   return;
+  }
   if(!dragging)return;
   const r=$('#timeline-inner').getBoundingClientRect();
   const t=Math.max(0,(e.clientX-r.left-75)/pxPerSec());
@@ -2905,15 +2961,30 @@ $('#resolution').onchange=()=>{
  };
  ruler.addEventListener('pointerdown',e=>{
   if(e.button!==0)return;
-  dragging=true;
   ruler.setPointerCapture(e.pointerId);
-  move(e);
   e.preventDefault();
+  if(e.shiftKey){
+   // Shift + drag on the ruler selects the part of the timeline for Render Preview.
+   selecting=true;
+   rangeAnchor=e.altKey?timeAt(e):snapTime(timeAt(e));
+   state.range={start:rangeAnchor,end:rangeAnchor};
+   return;
+  }
+  dragging=true;
+  move(e);
  });
  ruler.addEventListener('pointermove',move);
- const end=()=>{dragging=false};
+ const end=()=>{
+  dragging=false;
+  if(selecting){
+   selecting=false;
+   if(!previewRangeBounds())state.range=null;
+   rangeChanged();
+  }
+ };
  ruler.addEventListener('pointerup',end);
  ruler.addEventListener('pointercancel',end);
+ ruler.addEventListener('dblclick',e=>{if(!e.shiftKey)clearRange()});
 }
 const secondsInput=$('#playhead-seconds');
 function applySecondsInput(){const value=Number(secondsInput.value);if(Number.isFinite(value))seek(Math.max(0,Math.min(duration(),value)));secondsInput.value=String(Math.floor(state.playhead));}
@@ -2950,6 +3021,8 @@ document.addEventListener('keydown',e=>{
   return;
  }
  if(e.code==='Space'){e.preventDefault();togglePlay()}
+ if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key.toLowerCase()==='i')setRangeEdge('start');
+ if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key.toLowerCase()==='o')setRangeEdge('end');
  if(e.key.toLowerCase()==='s'&&!e.ctrlKey&&!e.metaKey)split();
  if(e.key==='Delete'||e.key==='Backspace')deleteSelected();
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='d'){e.preventDefault();duplicateSelected()}
@@ -2997,10 +3070,91 @@ render();
 // Prosleđuje greške iz prozora u log fajl (userData/logs/veggix.log).
 window.addEventListener('error',e=>{try{window.veggix.log('error',(e.message||'error')+' @ '+(e.filename||'')+':'+(e.lineno||''))}catch(_){}});
 window.addEventListener('unhandledrejection',e=>{try{window.veggix.log('error','Unhandled rejection: '+(e.reason&&e.reason.stack||e.reason))}catch(_){}});
+/* RENDER PREVIEW RANGE — select part of the timeline (Shift+drag on the ruler, or I / O at the playhead) */
+function updateRangeOverlay(){
+ const inner=$('#timeline-inner');
+ if(!inner)return;
+ let band=$('#range-overlay');
+ if(!band){
+  band=document.createElement('div');
+  band.id='range-overlay';
+  band.className='range-overlay';
+  inner.appendChild(band);
+ }
+ const r=state.range;
+ const valid=r&&Math.abs(r.end-r.start)>0;
+ band.style.display=valid?'block':'none';
+ if(valid){
+  const a=Math.min(r.start,r.end),b=Math.max(r.start,r.end);
+  band.style.left=(75+a*pxPerSec())+'px';
+  band.style.width=Math.max(1,(b-a)*pxPerSec())+'px';
+ }
+ const chip=$('#range-chip');
+ const bounds=previewRangeBounds();
+ if(chip){
+  chip.classList.toggle('hidden',!bounds);
+  if(bounds)chip.textContent='Range '+fmt(bounds.start).slice(3)+' – '+fmt(bounds.end).slice(3)+'  ✕';
+ }
+}
+function rangeChanged(){
+ const wasActive=invalidateRenderPreviewIfChanged();
+ const button=$('#render-preview-btn');
+ if(button&&button.dataset.state==='idle'&&!button.disabled)button.textContent=idleRenderPreviewLabel();
+ updateRangeOverlay();
+ if(wasActive)previewAtPlayhead();
+}
+function clearRange(){
+ if(!state.range)return;
+ state.range=null;
+ rangeChanged();
+ msg('Preview range cleared');
+}
+function setRangeEdge(edge){
+ if(!state.clips.length)return;
+ const r=state.range?{...state.range}:{start:0,end:duration()};
+ if(edge==='start'){
+  r.start=state.playhead;
+  if(r.end-r.start<0.05)r.end=duration();
+ }else{
+  r.end=state.playhead;
+  if(r.end-r.start<0.05)r.start=0;
+ }
+ if(r.end-r.start<0.05){msg('Move the playhead first, the range would be empty');return}
+ state.range=r;
+ rangeChanged();
+ msg('Preview range '+fmt(r.start).slice(3)+' – '+fmt(r.end).slice(3)+' · Render Preview renders only this part (Shift+drag on the ruler, I / O, double-click the ruler to clear)');
+}
+document.addEventListener('DOMContentLoaded',updateRangeOverlay);
+{const chip=document.getElementById('range-chip');if(chip)chip.addEventListener('click',clearRange)}
+
+/* UNSAVED CHANGES — ask before the window is closed */
+function projectSignature(){
+ return JSON.stringify({clips:state.clips,media:state.media,tracks:state.tracks,markers:state.markers,fps:$('#fps').value,resolution:$('#resolution').value});
+}
+let savedSignature=null;
+function markProjectSaved(){savedSignature=projectSignature()}
+function projectIsDirty(){return savedSignature!==null&&projectSignature()!==savedSignature}
+let closeDialogOpen=false;
+window.veggix.onCloseRequested(async()=>{
+ window.veggix.closeAck();
+ if(closeDialogOpen)return;
+ if(!projectIsDirty()){window.veggix.closeNow();return}
+ closeDialogOpen=true;
+ try{
+  const choice=await window.veggix.confirmUnsaved();
+  if(choice==='save'){
+   if(await save())window.veggix.closeNow();
+  }else if(choice==='discard'){
+   window.veggix.closeNow();
+  }
+ }finally{closeDialogOpen=false}
+});
+
 // Lightweight crash-recovery snapshot (media references remain on their original disk paths).
 const RECOVERY_KEY='veggix-vegas-autosave-v04';
 function autosave(){try{localStorage.setItem(RECOVERY_KEY,JSON.stringify({format:'veggix-vegas',version:4,projectName:state.projectName,media:state.media,clips:state.clips,tracks:state.tracks,markers:state.markers,fps:state.fps,resolution:$('#resolution').value,updatedAt:Date.now()}));}catch(e){msg('Autosave unavailable: storage limit reached')}}
 setInterval(autosave,15000);
+markProjectSaved();
 let recoveredSession=false;
 try{
  const recovery=JSON.parse(localStorage.getItem(RECOVERY_KEY)||'null');

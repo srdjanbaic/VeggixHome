@@ -10,6 +10,7 @@ const { saveProjectFile, loadProjectFile } = require('./src/engine/project-forma
 const { clipSpeed, isSpeedChanged, audioSpeedFilters, MAX_REVERSE_SECONDS } = require('./src/engine/clip-speed');
 const { hasTransform, ffmpegContentFilters } = require('./src/engine/clip-transform');
 const { hasTextKeyframes, textKeyframeExpression } = require('./src/engine/text-keyframes');
+const { trimClipsToRange } = require('./src/engine/preview-range');
 const {
   GIF_MAX_SECONDS, clampGifFps, visualTimelineEnd, buildAudioExport, buildGifArgs
 } = require('./src/engine/export-modes');
@@ -67,7 +68,54 @@ function createWindow() {
   });
 
   win.loadFile(path.join(__dirname, 'src/index.html'));
+
+  // Closing the window (X, Alt+F4, Ctrl+Q) first asks the editor whether the project has unsaved changes.
+  win.on('close', event => {
+    if (forceClose || !win || win.isDestroyed()) return;
+    const contents = win.webContents;
+    if (contents.isDestroyed() || contents.isCrashed() || contents.isLoading()) return;
+    event.preventDefault();
+    contents.send('app:close-requested');
+    clearTimeout(closeAckTimer);
+    // If the editor does not answer (it is frozen), do not trap the user in the window.
+    closeAckTimer = setTimeout(() => {
+      forceClose = true;
+      if (win && !win.isDestroyed()) win.close();
+    }, 5000);
+  });
+
+  win.on('closed', () => {
+    clearTimeout(closeAckTimer);
+    forceClose = false;
+  });
 }
+
+let forceClose = false;
+let closeAckTimer = null;
+
+ipcMain.on('app:close-ack', () => {
+  clearTimeout(closeAckTimer);
+});
+
+ipcMain.on('app:close-now', () => {
+  clearTimeout(closeAckTimer);
+  forceClose = true;
+  if (win && !win.isDestroyed()) win.close();
+});
+
+ipcMain.handle('app:confirm-unsaved', async () => {
+  const result = await dialog.showMessageBox(win, {
+    type: 'question',
+    buttons: ['Save', "Don't Save", 'Cancel'],
+    defaultId: 0,
+    cancelId: 2,
+    noLink: true,
+    title: 'Unsaved changes',
+    message: 'Save the project before closing?',
+    detail: 'Your changes will be lost if you do not save them.'
+  });
+  return ['save', 'discard', 'cancel'][result.response] || 'cancel';
+});
 
 app.whenReady().then(() => {
   logger = createLogger(path.join(app.getPath('userData'), 'logs'));
@@ -1358,8 +1406,16 @@ ipcMain.handle('render:preview', async (_event, options) => {
     `veggix-preview-${process.pid}-${Date.now()}.mp4`
   );
 
+  // Optional range: render only this part of the timeline (seconds on the timeline).
+  let clips = options.clips;
+  const range = options.range;
+  if (range && Number.isFinite(Number(range.start)) && Number.isFinite(Number(range.end))) {
+    clips = trimClipsToRange(options.clips, Number(range.start), Number(range.end));
+    if (!clips.length) throw new Error('There are no clips inside the selected range.');
+  }
+
   const result = await executeRender(
-    { ...options, outputPath },
+    { ...options, clips, outputPath },
     'render:preview:progress'
   );
 
@@ -1371,7 +1427,7 @@ ipcMain.handle('render:preview', async (_event, options) => {
   };
 });
 
-app.on('before-quit', () => {
+app.on('will-quit', () => {
   for (const file of previewRenderFiles) {
     try {
       fs.rmSync(file, { force: true });

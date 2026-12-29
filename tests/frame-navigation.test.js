@@ -14,10 +14,17 @@ assert.match(
   /seekFrame\(currentFrameIndex\(\)\+\(e\.key==='ArrowRight'\?1:-1\)\)/
 );
 
+// The FPS-aware seek threshold now lives in one helper (videoNeedsSeek) that all four preview
+// layers use, plus the one in the rendered preview.
 assert.equal(
   (source.match(/0\.5\/frameRate\(\)/g) || []).length,
+  2,
+  'Expected the FPS-aware seek threshold in videoNeedsSeek and in the rendered preview'
+);
+assert.equal(
+  (source.match(/videoNeedsSeek\(/g) || []).length,
   5,
-  'Expected five FPS-aware preview seek thresholds'
+  'Expected the helper and its four users (main, secondary, underlay and multi-track preview)'
 );
 
 assert.doesNotMatch(source, /Number\(\$\('#fps'\)\.value\)\|\|25/);

@@ -17,5 +17,9 @@ contextBridge.exposeInMainWorld('veggix', {
   onRenderPreviewProgress: callback => ipcRenderer.on('render:preview:progress', (_event, data) => callback(data)),
   chooseRenderPath: name => ipcRenderer.invoke('render:choose-path', name),
   cancelRender: () => ipcRenderer.invoke('render:cancel'),
-  onRenderProgress: callback => ipcRenderer.on('render:progress', (_event, data) => callback(data))
+  onRenderProgress: callback => ipcRenderer.on('render:progress', (_event, data) => callback(data)),
+  onCloseRequested: callback => ipcRenderer.on('app:close-requested', () => callback()),
+  closeAck: () => ipcRenderer.send('app:close-ack'),
+  confirmUnsaved: () => ipcRenderer.invoke('app:confirm-unsaved'),
+  closeNow: () => ipcRenderer.send('app:close-now')
 });

@@ -867,3 +867,27 @@
 
 .render-preset-note{margin:-6px 0 6px;font-size:11px;line-height:1.5;color:#9ba4af}
 .render-preset-note.warn{color:#e5a22d}
+
+/* Render Preview range (Shift+drag on the ruler, or I / O) */
+.range-overlay{
+  position:absolute;
+  top:0;
+  bottom:0;
+  display:none;
+  background:rgba(229,162,45,.13);
+  border-left:2px solid #e5a22d;
+  border-right:2px solid #e5a22d;
+  pointer-events:none;
+  z-index:13;
+}
+.range-chip{
+  padding:3px 8px;
+  border:1px solid #e5a22d;
+  border-radius:10px;
+  color:#e5a22d;
+  font-size:10px;
+  white-space:nowrap;
+  cursor:pointer;
+}
+.range-chip:hover{background:rgba(229,162,45,.15)}
+.range-chip.hidden{display:none}
