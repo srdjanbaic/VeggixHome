@@ -2,6 +2,16 @@
 
 All notable changes to Veggix Home. Older notes (0.5.0 and the MLT development notes) are in [`docs/history/`](docs/history/).
 
+## 0.9.5
+
+- Every video and image clip on the timeline now shows a thumbnail of its first frame at its beginning. After trimming or splitting, the thumbnail shows the frame where the clip really starts (also for reversed clips).
+- No more black frames between clips:
+  - In the preview, the last frame stays on the screen while the next clip is loading, instead of a black flash at the cut.
+  - Tiny gaps between clips (shorter than about one frame) are closed when rendering and in the Render Preview. Before, they were exported as a black frame. Bigger gaps are kept, because they can be intentional.
+  - Clips now attract the edges of their neighbours within at least two frames (before only 8 pixels, which was less than a frame at high zoom), so that moving or trimming clips does not leave a tiny gap by accident.
+  - Floating point error can no longer open a one-sample gap between two touching clips in the preview.
+- New test `tests/timeline-gaps.test.js`.
+
 ## 0.9.4
 
 - Render Preview can render only a selected part of the timeline, like the loop region in Vegas Pro: drag on the time ruler while holding Shift, or press `I` and `O` at the playhead to set the start and the end. The range is shown on the timeline and next to the Render Preview button; double-click the ruler or click the label to clear it, and then Render Preview renders the whole project again. The clips are cut the same way as with Split (speed, reverse, keyframes, fades), so the range looks like the same part of the full project.

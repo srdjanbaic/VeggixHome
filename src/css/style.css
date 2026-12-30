@@ -891,3 +891,36 @@
 }
 .range-chip:hover{background:rgba(229,162,45,.15)}
 .range-chip.hidden{display:none}
+
+/* Last frame is kept while the next clip loads (no black frame between clips) */
+.preview-frame > #video-hold{
+  display:none;
+  position:absolute !important;
+  inset:0 !important;
+  width:100% !important;
+  height:100% !important;
+  object-fit:contain;
+  z-index:1;
+  pointer-events:none;
+}
+.preview-frame.multi-preview-active > #video-hold,
+.preview-frame.render-preview-active > #video-hold{display:none !important}
+
+/* Thumbnail at the start of video and image clips */
+.clip .clip-thumb{
+  position:absolute;
+  left:0;
+  top:0;
+  height:100%;
+  width:min(64px,100%);
+  object-fit:cover;
+  pointer-events:none;
+  border-right:1px solid rgba(0,0,0,.45);
+  z-index:0;
+}
+.clip .clip-thumb:not([src]){display:none}
+.clip .clip-title,
+.clip small{position:relative;z-index:1;text-shadow:0 1px 3px #000c}
+.clip .clip-thumb[src] ~ .clip-title,
+.clip .clip-thumb[src] ~ small{margin-left:60px}
+.clip .trim-handle{z-index:3}

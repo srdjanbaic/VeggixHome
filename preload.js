@@ -7,7 +7,7 @@ contextBridge.exposeInMainWorld('veggix', {
   saveProject: data => ipcRenderer.invoke('project:save', data),
   openProject: () => ipcRenderer.invoke('project:open'),
   probeMedia: filePath => ipcRenderer.invoke('media:probe', filePath),
-  getThumbnail: (filePath, kind) => ipcRenderer.invoke('media:thumbnail', filePath, kind),
+  getThumbnail: (filePath, kind, atSeconds) => ipcRenderer.invoke('media:thumbnail', filePath, kind, atSeconds),
   createProxy: filePath => ipcRenderer.invoke('media:proxy', filePath),
   cacheStats: () => ipcRenderer.invoke('cache:stats'),
   clearCache: () => ipcRenderer.invoke('cache:clear'),

@@ -11,6 +11,7 @@ const { clipSpeed, isSpeedChanged, audioSpeedFilters, MAX_REVERSE_SECONDS } = re
 const { hasTransform, ffmpegContentFilters } = require('./src/engine/clip-transform');
 const { hasTextKeyframes, textKeyframeExpression } = require('./src/engine/text-keyframes');
 const { trimClipsToRange } = require('./src/engine/preview-range');
+const { bridgeTinyGaps } = require('./src/engine/timeline-gaps');
 const {
   GIF_MAX_SECONDS, clampGifFps, visualTimelineEnd, buildAudioExport, buildGifArgs
 } = require('./src/engine/export-modes');
@@ -383,12 +384,14 @@ function validMediaFile(filePath) {
   }
 }
 
-ipcMain.handle('media:thumbnail', (_event, filePath, kind) => thumbQueue.run(async () => {
+ipcMain.handle('media:thumbnail', (_event, filePath, kind, atSeconds) => thumbQueue.run(async () => {
   try {
     const stat = validMediaFile(filePath);
     if (!stat || !mediaCache) return null;
 
-    const key = mediaCacheKey(filePath, stat);
+    // Optional time: thumbnail of the frame where a clip starts (rounded to 0.1 s).
+    const at = kind === 'video' && Number(atSeconds) > 0 ? Math.round(Number(atSeconds) * 10) / 10 : 0;
+    const key = mediaCacheKey(filePath, stat) + (at ? `-t${Math.round(at * 10)}` : '');
     const finalFile = mediaCache.pathFor('thumb', key, 'jpg');
     const toUrl = file => require('url').pathToFileURL(file).href;
 
@@ -398,7 +401,7 @@ ipcMain.handle('media:thumbnail', (_event, filePath, kind) => thumbQueue.run(asy
     }
 
     const tmp = mediaCache.tmpPathFor('thumb', key, 'jpg');
-    const seeks = kind === 'image' ? [0] : [1, 0]; // kadar posle 1 s, a ako ne uspe, prvi kadar
+    const seeks = kind === 'image' ? [0] : at ? [at, 0] : [1, 0]; // kadar posle 1 s (ili na zadatom vremenu), a ako ne uspe, prvi kadar
     let ok = false;
 
     for (const seek of seeks) {
@@ -648,7 +651,8 @@ async function executeRender(options, progressChannel = 'render:progress') {
     throw new Error('Width and height must be even numbers between 16 and 8192 pixels.');
   }
 
-  const allClips = Array.isArray(options.clips) ? options.clips : [];
+  // Gaps shorter than about one frame would show up as black frames, so they are closed.
+  const allClips = bridgeTinyGaps(Array.isArray(options.clips) ? options.clips : [], fps);
 
   const videoClips = allClips
     .filter(clip =>
