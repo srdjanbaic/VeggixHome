@@ -2,6 +2,13 @@
 
 All notable changes to Veggix Home. Older notes (0.5.0 and the MLT development notes) are in [`docs/history/`](docs/history/).
 
+## 0.9.9
+
+- Picture in picture and other overlays: the clip on the upper track no longer turns black for a moment (or for several seconds with big files) when it starts.
+  - Before, the preview built the video layers from scratch when the overlap began, so every layer was black until its file was opened and decoded.
+  - Now clips that will overlap within the next 5 seconds are loaded and positioned in advance. A layer stays hidden until it really has its frame, and the picture that was on the screen stays visible meanwhile, so there is never a black rectangle.
+  - Measured in the app with two 1080p clips: 5 completely black preview samples at the start of the overlay before, 0 now.
+
 ## 0.9.8
 
 - Clips now join exactly at any zoom level. The end of one clip meets the start of the next one frame-exactly, so there is no accidental overlap (which looked like a transition) and no gap.

@@ -1,6 +1,6 @@
-# Veggix Home 0.9.8
+# Veggix Home 0.9.9
 
-**Version 0.9.8** — exact clip-to-clip snapping at any zoom, frame-accurate placing when zoomed in, zoom stays on the playhead, gentler magnetic snapping, thumbnails at the start of every clip on the timeline, sharper thumbnails, Split only on the selected clip, the timeline no longer jumps back to the playhead while editing, and no more black frames between clips in exports; 0.9.4 added Render Preview for a selected part of the timeline, a dialog that asks to save the project when the window is closed, Stop works in the rendered preview, and the video follows the playhead when you jump back during playback; 0.9.3 added keyframes for text clips (position and opacity) and Ctrl+D while typing; 0.9.2 made undo/redo refresh the preview; 0.9.1 had English-only interface messages and a corrected version label; 0.9.0 added multi-select, clip speed and transform, export presets, media cache and proxy preview. See the [changelog](CHANGELOG.md).
+**Version 0.9.9** — no more black overlay (picture in picture) clips, exact clip-to-clip snapping at any zoom, frame-accurate placing when zoomed in, zoom stays on the playhead, gentler magnetic snapping, thumbnails at the start of every clip on the timeline, sharper thumbnails, Split only on the selected clip, the timeline no longer jumps back to the playhead while editing, and no more black frames between clips in exports; 0.9.4 added Render Preview for a selected part of the timeline, a dialog that asks to save the project when the window is closed, Stop works in the rendered preview, and the video follows the playhead when you jump back during playback; 0.9.3 added keyframes for text clips (position and opacity) and Ctrl+D while typing; 0.9.2 made undo/redo refresh the preview; 0.9.1 had English-only interface messages and a corrected version label; 0.9.0 added multi-select, clip speed and transform, export presets, media cache and proxy preview. See the [changelog](CHANGELOG.md).
 
 Veggix Home is a multi-track desktop video editor built with Electron, JavaScript, MLT and FFmpeg.
 
@@ -145,7 +145,7 @@ Open **Render / Export** and choose a preset:
 
 Download the latest release:
 
-https://github.com/srdjanbaic/VeggixHome/releases/tag/v0.9.8
+https://github.com/srdjanbaic/VeggixHome/releases/tag/v0.9.9
 
 ### Snap Store
 
@@ -160,7 +160,7 @@ The snap includes FFmpeg and MLT, so nothing else is needed. It is sandboxed: it
 Install the `.deb` package:
 
 ```bash
-sudo apt install "./Veggix-Home-0.9.8-amd64.deb"
+sudo apt install "./Veggix-Home-0.9.9-amd64.deb"
 ```
 
 ### AppImage
@@ -168,8 +168,8 @@ sudo apt install "./Veggix-Home-0.9.8-amd64.deb"
 Make the AppImage executable and launch it:
 
 ```bash
-chmod +x "Veggix-Home-0.9.8-x86_64.AppImage"
-./"Veggix-Home-0.9.8-x86_64.AppImage"
+chmod +x "Veggix-Home-0.9.9-x86_64.AppImage"
+./"Veggix-Home-0.9.9-x86_64.AppImage"
 ```
 
 If AppImage reports a missing FUSE library on Debian, install:
@@ -287,15 +287,15 @@ node --check src/engine/mlt-adapter.js
 
 ## Releases
 
-Pushing a tag such as `v0.9.8` (it must match `version` in `package.json`) runs the **Release** workflow on GitHub Actions: it runs all tests, builds the `.deb` and AppImage packages and attaches them, with SHA-256 checksums, to a GitHub Release. The `.deb` depends on `ffmpeg` and `melt`, which `apt` installs automatically. Every push to `main` and every pull request runs the **CI** workflow (unit tests and UI/render tests).
+Pushing a tag such as `v0.9.9` (it must match `version` in `package.json`) runs the **Release** workflow on GitHub Actions: it runs all tests, builds the `.deb` and AppImage packages and attaches them, with SHA-256 checksums, to a GitHub Release. The `.deb` depends on `ffmpeg` and `melt`, which `apt` installs automatically. Every push to `main` and every pull request runs the **CI** workflow (unit tests and UI/render tests).
 
 ```bash
-git tag v0.9.8 && git push origin v0.9.8
+git tag v0.9.9 && git push origin v0.9.9
 ```
 
 ## Checksums
 
-SHA256 checksums for the 0.9.8 release packages are provided in:
+SHA256 checksums for the 0.9.9 release packages are provided in:
 
 `SHA256SUMS.txt`
 

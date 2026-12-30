@@ -1335,90 +1335,84 @@ function pauseMultiPreviewVideos(){
  }
 }
 
+function removeLayerEntry(id){
+ const entry=multiPreviewElements.get(id);
+ if(!entry)return;
+ entry.element.pause?.();
+ entry.element.removeAttribute('src');
+ entry.element.load?.();
+ entry.element.remove();
+ multiPreviewElements.delete(id);
+}
+
 function clearMultiPreview(){
  const frame=$('#preview-frame');
  if(frame)frame.classList.remove('multi-preview-active');
 
  pauseMultiPreviewVideos();
 
- for(const entry of multiPreviewElements.values()){
-  entry.element.removeAttribute('src');
-  entry.element.load?.();
-  entry.element.remove();
+ // layers that are about to be needed (see warmUpcomingLayers) stay loaded, hidden
+ for(const id of [...multiPreviewElements.keys()]){
+  if(warmWanted.has(id)){
+   const entry=multiPreviewElements.get(id);
+   const element=entry.element;
+   element.style.visibility='hidden';
+   element.style.zIndex='0';
+   if(element instanceof HTMLVideoElement){entry.shown=false;entry.activatedAt=0}
+  }else removeLayerEntry(id);
  }
-
- multiPreviewElements.clear();
 }
 
-function renderMultiTrackPreview(clips){
+// Layers of clips that will overlap soon (picture in picture) are loaded and positioned ahead of time,
+// otherwise a layer starts cold when the overlap begins and stays black until the file is opened and decoded.
+const warmWanted=new Set();
+let lastWarmCheck=0;
+function layerContainer(){
  const frame=$('#preview-frame');
- const placeholder=$('.preview-placeholder');
- if(!frame)return;
-
+ if(!frame)return null;
  let container=$('#preview-layers');
-
  if(!container){
   container=document.createElement('div');
   container.id='preview-layers';
-
   const vignette=$('#vignette-overlay');
   frame.insertBefore(container,vignette||null);
  }
+ return container;
+}
 
- frame.classList.add('multi-preview-active');
-
-
- const activeIds=new Set(clips.map(c=>c.id));
-
- for(const [id,entry] of multiPreviewElements){
-  if(!activeIds.has(id)){
-   entry.element.pause?.();
-   entry.element.removeAttribute('src');
-   entry.element.load?.();
-   entry.element.remove();
-   multiPreviewElements.delete(id);
+function ensureLayerEntry(c){
+ let entry=multiPreviewElements.get(c.id);
+ const media=c.type==='color'?null:state.media.find(m=>m.path===c.mediaPath);
+ if(c.type!=='color'&&(!media||!media.url))return null;
+ if(!entry){
+  let element;
+  if(c.type==='video'){
+   element=document.createElement('video');
+   element.playsInline=true;
+   element.preload='auto';
+   element.controls=false;
+   element.muted=true;
+   element.setAttribute('playsinline','');
+   const again=()=>requestAnimationFrame(()=>{if(multiPreviewElements.get(c.id)?.element===element&&$('#preview-frame')?.classList.contains('multi-preview-active'))previewAtPlayhead()});
+   element.addEventListener('loadeddata',again);
+   element.addEventListener('seeked',again);
+  }else if(c.type==='image'){
+   element=document.createElement('img');
+   element.alt=c.name||'Preview image';
+  }else{
+   element=document.createElement('div');
   }
+  element.className='multi-preview-layer';
+  element.dataset.clipId=c.id;
+  element.style.visibility='hidden';
+  entry={element,source:null,created:performance.now(),shown:c.type!=='video'};
+  multiPreviewElements.set(c.id,entry);
+  layerContainer()?.appendChild(element);
  }
-
- const topVideo=[...clips].reverse().find(c=>c.type==='video');
-
- clips.forEach((c,index)=>{
-  let entry=multiPreviewElements.get(c.id);
-  const media=c.type==='color'
-   ?null
-   :state.media.find(m=>m.path===c.mediaPath);
-
-  if(c.type!=='color'&&(!media||!media.url))return;
-
-  if(!entry){
-   let element;
-
-   if(c.type==='video'){
-    element=document.createElement('video');
-    element.playsInline=true;
-    element.preload='auto';
-    element.controls=false;
-    element.setAttribute('playsinline','');
-   }else if(c.type==='image'){
-    element=document.createElement('img');
-    element.alt=c.name||'Preview image';
-   }else{
-    element=document.createElement('div');
-   }
-
-   element.className='multi-preview-layer';
-   element.dataset.clipId=c.id;
-
-   entry={element,source:null};
-   multiPreviewElements.set(c.id,entry);
-  }
-
-  const element=entry.element;
-
-  if(c.type==='color'){
-   element.style.backgroundColor=c.color||'black';
-  }else if(entry.source!==(c.type==='video'?vidSrc(media):media.url)){
-   const srcUrl=c.type==='video'?vidSrc(media):media.url;
+ const element=entry.element;
+ if(c.type!=='color'){
+  const srcUrl=c.type==='video'?vidSrc(media):media.url;
+  if(entry.source!==srcUrl){
    if(element instanceof HTMLVideoElement){
     element.pause();
     element.src=srcUrl;
@@ -1428,6 +1422,91 @@ function renderMultiTrackPreview(clips){
    }
    entry.source=srcUrl;
   }
+ }
+ return entry;
+}
+
+function warmUpcomingLayers(){
+ const now=performance.now();
+ if(now-lastWarmCheck<300)return;
+ lastWarmCheck=now;
+ const ph=state.playhead;
+ const visual=state.clips.filter(c=>['video','image','color'].includes(c.type));
+ const wanted=new Set();
+ for(const c of visual){
+  if(c.type!=='video')continue;
+  const start=Number(c.start)||0, end=start+(Number(c.duration)||0);
+  if(end<=ph||start>ph+5)continue;
+  const overlaps=visual.some(d=>{
+   if(d===c)return false;
+   const ds=Number(d.start)||0, de=ds+(Number(d.duration)||0);
+   return ds<end-1e-6&&de>start+1e-6&&de>ph&&ds<=ph+5;
+  });
+  if(overlaps)wanted.add(c.id);
+ }
+ warmWanted.clear();
+ wanted.forEach(id=>warmWanted.add(id));
+ const activeNow=new Set(activeVisualClips().map(c=>c.id));
+ for(const id of wanted){
+  const c=state.clips.find(x=>x.id===id);
+  const entry=ensureLayerEntry(c);
+  if(!entry)continue;
+  const element=entry.element;
+  if(!activeNow.has(id)||!$('#preview-frame')?.classList.contains('multi-preview-active')){
+   if(element instanceof HTMLVideoElement&&element.readyState>=1&&!element.seeking){
+    const t=clipSrcTime(c,Math.max(ph,Number(c.start)||0));
+    if(Math.abs((element.currentTime||0)-t)>0.1){try{element.currentTime=t}catch{}}
+   }
+  }
+ }
+ for(const id of [...multiPreviewElements.keys()]){
+  if(!wanted.has(id)&&!activeNow.has(id))removeLayerEntry(id);
+ }
+}
+
+// A layer stays hidden until it shows the right frame. Black rectangle is worse than showing nothing,
+// the other layers (and the frame that was on the screen before) stay visible meanwhile.
+function layerHasFrame(entry,element,target){
+ if(entry.shown)return true;
+ if(!(element instanceof HTMLVideoElement))return true;
+ if(!entry.activatedAt)entry.activatedAt=performance.now();
+ const ok=element.readyState>=2&&!element.seeking&&Math.abs((element.currentTime||0)-target)<0.35;
+ // after 10 s the layer is shown anyway, so that a file that cannot be decoded never makes the layer vanish for good
+ if(ok||performance.now()-entry.activatedAt>10000){entry.shown=true;return true}
+ return false;
+}
+
+function renderMultiTrackPreview(clips){
+ const frame=$('#preview-frame');
+ const placeholder=$('.preview-placeholder');
+ if(!frame)return;
+
+ const container=layerContainer();
+ const wasMulti=frame.classList.contains('multi-preview-active');
+ if(!wasMulti)holdFrameForLayers();
+ frame.classList.add('multi-preview-active');
+
+ const activeIds=new Set(clips.map(c=>c.id));
+
+ for(const [id,entry] of [...multiPreviewElements]){
+  if(activeIds.has(id))continue;
+  if(warmWanted.has(id)){
+   entry.element.style.visibility='hidden';
+   entry.element.style.zIndex='0';
+   if(entry.element instanceof HTMLVideoElement){entry.shown=false;entry.activatedAt=0}
+   if(entry.element instanceof HTMLVideoElement&&!entry.element.paused)entry.element.pause();
+  }else removeLayerEntry(id);
+ }
+
+ const topVideo=[...clips].reverse().find(c=>c.type==='video');
+ let allShown=true;
+
+ clips.forEach((c,index)=>{
+  const entry=ensureLayerEntry(c);
+  if(!entry)return;
+  const element=entry.element;
+
+  if(c.type==='color')element.style.backgroundColor=c.color||'black';
 
   element.style.zIndex=String(index+1);
   element.style.opacity=String(clipFadeOpacity(c));
@@ -1463,10 +1542,18 @@ function renderMultiTrackPreview(clips){
    }else if(!state.playing&&!element.paused){
     element.pause();
    }
+
+   const visible=layerHasFrame(entry,element,target);
+   element.style.visibility=visible?'visible':'hidden';
+   if(!visible)allShown=false;
+  }else{
+   element.style.visibility='visible';
   }
 
   container.appendChild(element);
  });
+
+ if(allShown)hideHeldFrame();
 
  if(placeholder){
   placeholder.style.setProperty(
@@ -1480,6 +1567,22 @@ function renderMultiTrackPreview(clips){
  // Vignette se u višeslojnom režimu zasad ne primenjuje
  // globalno, jer bi to menjalo izgled pojedinačnih slojeva.
  setVignettePreview(0);
+}
+
+// When the preview switches from one clip to several layers, the frame that is on the screen stays
+// (as a still picture under the layers) until every layer has its own frame.
+function holdFrameForLayers(){
+ const cv=document.getElementById('video-hold');
+ const v=document.getElementById('video-preview');
+ if(!cv||!v||!v.classList.contains('active')||v.readyState<2||!v.videoWidth)return;
+ try{
+  cv.width=v.videoWidth;
+  cv.height=v.videoHeight;
+  cv.getContext('2d').drawImage(v,0,0);
+ }catch{return}
+ cv.style.display='block';
+ const token=++holdToken;
+ setTimeout(()=>{if(token===holdToken)cv.style.display='none'},10500);
 }
 
 
@@ -2065,6 +2168,7 @@ function previewAtPlayhead(){
  }
  renderTitleOverlay();
  syncTimelineAudio();
+ warmUpcomingLayers();
  const visualClips=activeVisualClips();
  const hasActiveTransition=visualClips.some(c=>c.transition==='crossfade'||c.transition==='dissolve');
  if(visualClips.length>1&&!hasActiveTransition){

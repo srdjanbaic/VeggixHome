@@ -903,8 +903,11 @@
   z-index:1;
   pointer-events:none;
 }
-.preview-frame.multi-preview-active > #video-hold,
 .preview-frame.render-preview-active > #video-hold{display:none !important}
+/* while several layers are shown, the held frame lies under them */
+.preview-frame.multi-preview-active > #video-hold{z-index:0}
+/* layers that are only loaded ahead of time are never visible */
+.preview-frame:not(.multi-preview-active) #preview-layers{visibility:hidden !important}
 
 /* Thumbnail at the start of video and image clips */
 .clip .clip-thumb{
