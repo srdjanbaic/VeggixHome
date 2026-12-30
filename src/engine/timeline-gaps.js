@@ -34,4 +34,20 @@ function bridgeTinyGaps(clips, fps) {
   return copies;
 }
 
-module.exports = { bridgeTinyGaps };
+// Puts the start and the end of every visual clip on the frame grid. A clip that starts between two
+// frames (for example after a split at 3.37 s) gets fractional timestamps in the FFmpeg filter graph,
+// and its last frame can then be lost, which shows as one black frame at the cut. Start and end are
+// rounded the same way, so clips that touch each other still touch after rounding.
+function snapToFrames(clips, fps) {
+  const rate = Number(fps) > 0 ? Number(fps) : 25;
+  return (Array.isArray(clips) ? clips : []).map(clip => {
+    if (!VISUAL_TYPES.has(clip.type)) return { ...clip };
+    const start = Math.max(0, Number(clip.start) || 0);
+    const end = start + Math.max(0, Number(clip.duration) || 0);
+    const startFrame = Math.round(start * rate - 1e-6);
+    const endFrame = Math.max(startFrame + 1, Math.round(end * rate - 1e-6));
+    return { ...clip, start: startFrame / rate, duration: (endFrame - startFrame) / rate };
+  });
+}
+
+module.exports = { bridgeTinyGaps, snapToFrames };

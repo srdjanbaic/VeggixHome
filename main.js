@@ -11,7 +11,7 @@ const { clipSpeed, isSpeedChanged, audioSpeedFilters, MAX_REVERSE_SECONDS } = re
 const { hasTransform, ffmpegContentFilters } = require('./src/engine/clip-transform');
 const { hasTextKeyframes, textKeyframeExpression } = require('./src/engine/text-keyframes');
 const { trimClipsToRange } = require('./src/engine/preview-range');
-const { bridgeTinyGaps } = require('./src/engine/timeline-gaps');
+const { bridgeTinyGaps, snapToFrames } = require('./src/engine/timeline-gaps');
 const {
   GIF_MAX_SECONDS, clampGifFps, visualTimelineEnd, buildAudioExport, buildGifArgs
 } = require('./src/engine/export-modes');
@@ -391,7 +391,8 @@ ipcMain.handle('media:thumbnail', (_event, filePath, kind, atSeconds) => thumbQu
 
     // Optional time: thumbnail of the frame where a clip starts (rounded to 0.1 s).
     const at = kind === 'video' && Number(atSeconds) > 0 ? Math.round(Number(atSeconds) * 10) / 10 : 0;
-    const key = mediaCacheKey(filePath, stat) + (at ? `-t${Math.round(at * 10)}` : '');
+    // 's240': sharper thumbnails (240 px high); older small thumbnails in the cache are simply not used any more
+    const key = mediaCacheKey(filePath, stat) + '-s240' + (at ? `-t${Math.round(at * 10)}` : '');
     const finalFile = mediaCache.pathFor('thumb', key, 'jpg');
     const toUrl = file => require('url').pathToFileURL(file).href;
 
@@ -407,7 +408,7 @@ ipcMain.handle('media:thumbnail', (_event, filePath, kind, atSeconds) => thumbQu
     for (const seek of seeks) {
       const args = ['-v', 'error', '-nostdin', '-y'];
       if (seek) args.push('-ss', String(seek));
-      args.push('-i', filePath, '-frames:v', '1', '-vf', 'scale=-2:90', '-q:v', '5', tmp);
+      args.push('-i', filePath, '-frames:v', '1', '-vf', 'scale=-2:240:flags=lanczos', '-q:v', '2', tmp);
       ok = await runFfmpeg(args) && fs.existsSync(tmp) && fs.statSync(tmp).size > 0;
       if (ok) break;
     }
@@ -523,7 +524,7 @@ async function executeMltRender(options, progressChannel = 'render:progress') {
   const { normalizeProject, generateMltXml } = require('./src/engine/mlt-adapter');
   const projectOptions = {
     projectName: options.projectName || 'Veggix Home',
-    clips: options.clips,
+    clips: bridgeTinyGaps(options.clips, options.fps),
     tracks: options.tracks,
     fps: options.fps,
     resolution: options.resolution
@@ -652,7 +653,7 @@ async function executeRender(options, progressChannel = 'render:progress') {
   }
 
   // Gaps shorter than about one frame would show up as black frames, so they are closed.
-  const allClips = bridgeTinyGaps(Array.isArray(options.clips) ? options.clips : [], fps);
+  const allClips = snapToFrames(bridgeTinyGaps(Array.isArray(options.clips) ? options.clips : [], fps), fps);
 
   const videoClips = allClips
     .filter(clip =>
@@ -784,6 +785,9 @@ async function executeRender(options, progressChannel = 'render:progress') {
       filters.push(`setpts=(PTS-STARTPTS)/${clip.speed}`, `fps=${fps}`);
     }
     filters.push(`settb=1/${fps}`, 'setpts=PTS-STARTPTS');
+    // When the source ends a fraction of a frame before the clip slot (a trim or split between two frames),
+    // the last frame is held, otherwise the slot would end with one black frame at the cut.
+    filters.push('tpad=stop_mode=clone:stop_duration=0.5', `trim=duration=${clip.duration}`, 'setpts=PTS-STARTPTS');
 
     const brightness = Math.max(-1, Math.min(1, Number(clip.brightness) || 0));
     const contrast = Math.max(0, Math.min(3, Number(clip.contrast) || 1));
@@ -840,7 +844,7 @@ async function executeRender(options, progressChannel = 'render:progress') {
       graph.push(
         `[tcanvas${i}][tcontent${i}]overlay=` +
         `x='(main_w-overlay_w)/2+${tf.dx}':y='(main_h-overlay_h)/2+${tf.dy}':` +
-        `eof_action=endall:format=auto,format=yuva444p,fps=${fps}[${label}]`
+        `eof_action=repeat:format=auto,format=yuva444p,fps=${fps},trim=duration=${clip.duration},setpts=PTS-STARTPTS[${label}]`
       );
     } else {
       filters.push('format=yuv444p');

@@ -2,6 +2,14 @@
 
 All notable changes to Veggix Home. Older notes (0.5.0 and the MLT development notes) are in [`docs/history/`](docs/history/).
 
+## 0.9.6
+
+- Black frame at the cut between clips, found and fixed in the export and in Render Preview: a clip that starts between two frames (for example after a split at 3.37 s) lost its last frame in the FFmpeg export. The start and end of every video, image and colour clip are now put on the frame grid, so touching clips stay touching. Tiny gaps are now also closed in the MLT export.
+- Split now cuts only the selected clip. Before, other clips under the playhead could be cut too. If no clip is selected, Split asks you to select one.
+- Moving, trimming or splitting a clip no longer scrolls the timeline back to the playhead. The view follows the playhead only when the playhead moves (playback, clicking the ruler, Previous / Next edit).
+- Sharper thumbnails in the media bin and on the clips (generated at 240 px height instead of 90 px; old small thumbnails are regenerated automatically).
+- Tests extended in `tests/timeline-gaps.test.js`.
+
 ## 0.9.5
 
 - Every video and image clip on the timeline now shows a thumbnail of its first frame at its beginning. After trimming or splitting, the thumbnail shows the frame where the clip really starts (also for reversed clips).

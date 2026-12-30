@@ -633,7 +633,7 @@ for(let i=0;i<=tickCount;i++){
  }));
  });let x=75+state.playhead*pxPerSec();$('#playhead').style.left=x+'px';updateRangeOverlay();
 const scroll=$('#timeline-scroll');
-if(scroll){
+if(scroll&&(revealPlayhead||state.playing)){
  const margin=90;
  if(x>scroll.scrollLeft+scroll.clientWidth-margin){
   scroll.scrollLeft=Math.max(0,x-scroll.clientWidth+margin);
@@ -1261,9 +1261,13 @@ function videoNeedsSeek(video,target,reverse){
  if(video.paused||reverse)return true;
  return forceMediaResync||drift>0.4;
 }
+// The timeline scrolls to the playhead only when the playhead moves (seek, playback), never when
+// clips are edited, so moving a clip far away does not pull the view back to the playhead.
+let revealPlayhead=false;
 function seek(t){
  state.playhead=Math.max(0,Math.min(duration(),Number(t)||0));
- renderTimeline();
+ revealPlayhead=true;
+ try{renderTimeline()}finally{revealPlayhead=false}
  // A jump of the playhead while playing (click on the ruler, going back) must also move the video, not only the audio.
  forceMediaResync=state.playing;
  try{previewAtPlayhead()}finally{forceMediaResync=false}
@@ -2319,11 +2323,12 @@ function previewAtPlayhead(){
  );
 }
 function split(){
- let targets=selClips();
- if(!targets.length){const ac=activeClip();if(ac)targets=[ac]}
- targets=targets.filter(c=>state.playhead>c.start+.02&&state.playhead<c.start+c.duration-.02);
+ // Only the selected clip(s) are split, never the other clips that happen to be under the playhead.
+ const selected=selClips();
+ if(!selected.length){msg('Select a clip to split');return}
+ const targets=selected.filter(c=>state.playhead>c.start+.02&&state.playhead<c.start+c.duration-.02);
  if(!targets.length){
-  msg('Place playhead inside a clip to split');return;
+  msg('Place playhead inside the selected clip to split');return;
  }
  snapshot();
  const rights=[];

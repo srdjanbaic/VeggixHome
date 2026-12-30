@@ -117,6 +117,14 @@ app.whenReady().then(async () => {
     ok('selection becomes the 2 right halves', selIds().length===2 && !selIds().includes(A.id));
     undo();
 
+    // 9b) split touches only the selected clip, even if another clip is under the playhead
+    state.playhead=3; setSelection([A.id]); const n0b=state.clips.length; split();
+    ok('split single adds 1 clip', state.clips.length===n0b+1, state.clips.length);
+    ok('unselected clip under the playhead is not split', state.clips.filter(c=>c.mediaPath===C.mediaPath&&c.start>=2&&c.start<6).length>=1 && state.clips.find(c=>c.id===C.id).duration===C.duration);
+    undo();
+    setSelection([]); const n0c=state.clips.length; split();
+    ok('split with no selection does nothing', state.clips.length===n0c, state.clips.length);
+
     // 10) duplicate multi
     const n1=state.clips.length; setSelection([A.id,B.id]); duplicateSelected();
     const dup = selClips().sort((x,y)=>x.start-y.start);
