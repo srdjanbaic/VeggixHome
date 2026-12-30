@@ -1,6 +1,6 @@
 {
   "name": "veggix-vegas",
-  "version": "0.9.7",
+  "version": "0.9.8",
   "description": "Veggix Home - video editor for Linux (MLT + FFmpeg)",
   "main": "main.js",
   "author": {

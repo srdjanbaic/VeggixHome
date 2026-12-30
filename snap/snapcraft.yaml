@@ -3,7 +3,7 @@
 name: veggix-home
 title: Veggix Home
 icon: snap/gui/veggix-home.png
-version: '0.9.7'   # mora da se poklapa sa package.json (proverava tests/version.test.js)
+version: '0.9.8'   # mora da se poklapa sa package.json (proverava tests/version.test.js)
 summary: Free video editor for Linux (MLT + FFmpeg)
 description: |
   Veggix Home is a free and open source video editor for Linux, made for

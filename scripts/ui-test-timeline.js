@@ -125,6 +125,20 @@ app.whenReady().then(async () => {
     setSelection([]); const n0c=state.clips.length; split();
     ok('split with no selection does nothing', state.clips.length===n0c, state.clips.length);
 
+    // 9c) magnetic snapping stays exact at any zoom: the end of one clip meets the start of the next
+    {
+      const z0=state.zoom, other=state.clips.find(c=>c.id===C.id), edge=other.start+other.duration;
+      for(const z of [25,100,400,2000]){
+        state.zoom=z; const lock=createSnapLock(A.id);
+        const near=lock.snap(edge+0.45/frameRate(),[0],false).time;
+        ok('snap meets the clip edge exactly at zoom '+z, Math.abs(near-edge)<1e-9, near+' vs '+edge);
+      }
+      state.zoom=2000;
+      const f=createSnapLock(A.id).snap(1.013,[0],false).time;
+      ok('zoomed in, free positions are whole frames', Math.abs(f*frameRate()-Math.round(f*frameRate()))<1e-9, f);
+      state.zoom=z0;
+    }
+
     // 10) duplicate multi
     const n1=state.clips.length; setSelection([A.id,B.id]); duplicateSelected();
     const dup = selClips().sort((x,y)=>x.start-y.start);

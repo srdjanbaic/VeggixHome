@@ -248,35 +248,24 @@ function timelineSnapStep(){
 }
 function snapTime(t, threshold=0.12, excludeId=null) {
  const pixelsPerSecond=Math.max(1,pxPerSec());
- // Clip edges attract within about 5 px (at most 0.12 s), but at least two frames, so that no tiny gap (black frame) is left.
- const targetLimit=Math.max(2/frameRate(),Math.min(5/pixelsPerSecond,0.12));
- const gridLimit=pixelsPerSecond>=150?3/pixelsPerSecond:0;
- const step=timelineSnapStep();
- let best=t, bestDistance=Infinity, bestPriority=99;
- const candidates=[
-  {time:state.playhead,priority:0,limit:targetLimit},
-  {time:Math.round(t/step)*step,priority:2,limit:gridLimit}
- ];
+ const fps=frameRate();
+ // Clip edges and the playhead attract within about 5 px (at most 0.12 s, at least half a frame).
+ const targetLimit=Math.max(0.5/fps,Math.min(5/pixelsPerSecond,0.12));
+ let best=t, bestDistance=Infinity;
+ const candidates=[state.playhead];
  for(const clip of state.clips){
   if(clip.id===excludeId)continue;
-  candidates.push(
-   {time:clip.start,priority:1,limit:targetLimit},
-   {time:clip.start+clip.duration,priority:1,limit:targetLimit}
-  );
+  candidates.push(clip.start,clip.start+clip.duration);
  }
- for(const candidate of candidates){
-  if(!Number.isFinite(candidate.time))continue;
-  const distance=Math.abs(t-candidate.time);
-  if(distance<=candidate.limit && (
-   distance<bestDistance-1e-9 ||
-   (Math.abs(distance-bestDistance)<=1e-9 && candidate.priority<bestPriority)
-  )){
-   best=candidate.time;
-   bestDistance=distance;
-   bestPriority=candidate.priority;
-  }
+ for(const time of candidates){
+  if(!Number.isFinite(time))continue;
+  const distance=Math.abs(t-time);
+  if(distance<=targetLimit&&distance<bestDistance-1e-9){best=time;bestDistance=distance}
  }
- return best;
+ if(bestDistance<Infinity)return best;
+ // zoomed in far enough, plain positions are whole frames
+ if(pixelsPerSecond>=4*fps)return Math.round(t*fps)/fps;
+ return t;
 }
 function createSnapLock(excludeId=null) {
  let locked=null;
@@ -291,9 +280,10 @@ function createSnapLock(excludeId=null) {
    }
 
    const pixelsPerSecond=Math.max(1,pxPerSec());
-   // Gentle magnet: catches within about 5 px (never more than 0.12 s, never less than one frame)
-   // and lets go after about 8 px, so clips can still be placed freely next to an edge.
-   const acquireDistance=Math.max(1/frameRate(),Math.min(5/pixelsPerSecond,0.12));
+   // Gentle magnet: catches within about 5 px (never more than 0.12 s, never less than half a frame,
+   // so that an edge is still caught when the timeline is zoomed in a lot) and lets go after about 8 px.
+   const fps=frameRate();
+   const acquireDistance=Math.max(0.5/fps,Math.min(5/pixelsPerSecond,0.12));
    const releaseDistance=Math.max(acquireDistance*1.5,Math.min(8/pixelsPerSecond,0.2));
 
    if(locked){
@@ -304,7 +294,6 @@ function createSnapLock(excludeId=null) {
     locked=null;
    }
 
-   const step=timelineSnapStep();
    const targets=[{time:state.playhead,priority:0}];
 
    for(const clip of state.clips){
@@ -315,28 +304,19 @@ function createSnapLock(excludeId=null) {
     );
    }
 
+   // 1) edges of other clips and the playhead always win: the end of one clip meets the start of the next exactly
    let best=null;
    let bestDistance=acquireDistance+1e-9;
 
    for(const offset of offsets){
     const anchor=baseTime+offset;
-    const candidates=[
-     // the grid only helps when zoomed in enough; at low zoom it made the movement jump by whole steps
-     ...(pixelsPerSecond>=150?[{time:Math.round(anchor/step)*step,priority:2,limit:3/pixelsPerSecond}]:[]),
-     ...targets.map(target=>({...target,limit:acquireDistance}))
-    ];
-
-    for(const candidate of candidates){
-     if(!Number.isFinite(candidate.time))continue;
-     const distance=Math.abs(anchor-candidate.time);
-
-     if(distance<=(candidate.limit??acquireDistance) && (
-      distance<bestDistance-1e-9 ||
-      (Math.abs(distance-bestDistance)<=1e-9 &&
-       candidate.priority<(best?.priority??99))
-     )){
+    for(const target of targets){
+     if(!Number.isFinite(target.time))continue;
+     const distance=Math.abs(anchor-target.time);
+     if(distance<bestDistance-1e-9||
+      (Math.abs(distance-bestDistance)<=1e-9&&target.priority<(best?.priority??99))){
       bestDistance=distance;
-      best={time:candidate.time,offset,priority:candidate.priority};
+      best={time:target.time,offset,priority:target.priority};
      }
     }
    }
@@ -344,6 +324,14 @@ function createSnapLock(excludeId=null) {
    if(best){
     locked=best;
     return {time:best.time-best.offset,snapped:true};
+   }
+
+   // 2) zoomed in far enough (4 px per frame or more): positions are whole frames, so clips
+   // can be placed frame by frame. This is not locked, so the clip keeps moving freely.
+   if(pixelsPerSecond>=4*fps){
+    const offset=offsets[0]||0;
+    const frames=Math.round((baseTime+offset)*fps);
+    return {time:frames/fps-offset,snapped:false};
    }
 
    return {time:baseTime,snapped:false};

@@ -2,6 +2,13 @@
 
 All notable changes to Veggix Home. Older notes (0.5.0 and the MLT development notes) are in [`docs/history/`](docs/history/).
 
+## 0.9.8
+
+- Clips now join exactly at any zoom level. The end of one clip meets the start of the next one frame-exactly, so there is no accidental overlap (which looked like a transition) and no gap.
+  - The edges of other clips and the playhead are caught within about 5 px, but never less than half a frame, so the magnet still works when the timeline is zoomed in a lot.
+  - Edges always win over the time grid.
+- When the timeline is zoomed in far enough (4 px per frame or more), clips and trims are placed on whole frames. This does not lock, so you can still move frame by frame. Hold Shift to move without any snapping.
+
 ## 0.9.7
 
 - Zooming the timeline (Zoom + / Zoom -) keeps the playhead at the same place on the screen, so the view stays focused on it. If the playhead was out of view, it is brought to the middle.
