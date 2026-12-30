@@ -17,7 +17,7 @@ sudo usermod -aG lxd $USER      # then log out and log in again
 
 ```
 ./scripts/build-snap.sh
-sudo snap install --dangerous ./veggix-home_0.9.6_amd64.snap
+sudo snap install --dangerous ./veggix-home_0.9.7_amd64.snap
 veggix-home
 ```
 

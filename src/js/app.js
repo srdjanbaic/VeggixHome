@@ -248,9 +248,9 @@ function timelineSnapStep(){
 }
 function snapTime(t, threshold=0.12, excludeId=null) {
  const pixelsPerSecond=Math.max(1,pxPerSec());
- // Clip edges attract within 8 px, but at least two frames, so that no tiny gap (black frame) is left.
- const targetLimit=Math.max(8/pixelsPerSecond,2/frameRate());
- const gridLimit=4/pixelsPerSecond;
+ // Clip edges attract within about 5 px (at most 0.12 s), but at least two frames, so that no tiny gap (black frame) is left.
+ const targetLimit=Math.max(2/frameRate(),Math.min(5/pixelsPerSecond,0.12));
+ const gridLimit=pixelsPerSecond>=150?3/pixelsPerSecond:0;
  const step=timelineSnapStep();
  let best=t, bestDistance=Infinity, bestPriority=99;
  const candidates=[
@@ -291,8 +291,10 @@ function createSnapLock(excludeId=null) {
    }
 
    const pixelsPerSecond=Math.max(1,pxPerSec());
-   const acquireDistance=8/pixelsPerSecond;
-   const releaseDistance=17/pixelsPerSecond;
+   // Gentle magnet: catches within about 5 px (never more than 0.12 s, never less than one frame)
+   // and lets go after about 8 px, so clips can still be placed freely next to an edge.
+   const acquireDistance=Math.max(1/frameRate(),Math.min(5/pixelsPerSecond,0.12));
+   const releaseDistance=Math.max(acquireDistance*1.5,Math.min(8/pixelsPerSecond,0.2));
 
    if(locked){
     const anchor=baseTime+locked.offset;
@@ -319,7 +321,8 @@ function createSnapLock(excludeId=null) {
    for(const offset of offsets){
     const anchor=baseTime+offset;
     const candidates=[
-     {time:Math.round(anchor/step)*step,priority:2,limit:4/pixelsPerSecond},
+     // the grid only helps when zoomed in enough; at low zoom it made the movement jump by whole steps
+     ...(pixelsPerSecond>=150?[{time:Math.round(anchor/step)*step,priority:2,limit:3/pixelsPerSecond}]:[]),
      ...targets.map(target=>({...target,limit:acquireDistance}))
     ];
 
@@ -1263,6 +1266,20 @@ function videoNeedsSeek(video,target,reverse){
 }
 // The timeline scrolls to the playhead only when the playhead moves (seek, playback), never when
 // clips are edited, so moving a clip far away does not pull the view back to the playhead.
+// Zooming keeps the playhead at the same place on the screen, so the view stays focused on it.
+function setTimelineZoom(zoom){
+ const scroll=$('#timeline-scroll');
+ const oldX=75+state.playhead*pxPerSec();
+ const visible=scroll&&oldX>=scroll.scrollLeft&&oldX<=scroll.scrollLeft+scroll.clientWidth;
+ const offset=visible?oldX-scroll.scrollLeft:(scroll?scroll.clientWidth/2:0);
+ state.zoom=zoom;
+ revealPlayhead=true;
+ try{renderTimeline()}finally{revealPlayhead=false}
+ if(scroll){
+  scroll.scrollLeft=Math.max(0,75+state.playhead*pxPerSec()-offset);
+  renderTimeline();
+ }
+}
 let revealPlayhead=false;
 function seek(t){
  state.playhead=Math.max(0,Math.min(duration(),Number(t)||0));
@@ -3018,7 +3035,7 @@ window.veggix.onRenderProgress(data=>{
  $('#render-status').textContent=`Rendering… ${data.time}${Number.isFinite(data.percent)?` · ${data.percent}%`:''}`;
  if(Number.isFinite(data.percent))$('#render-progress-bar').style.width=data.percent+'%';
 });
-document.addEventListener('click',e=>{let b=e.target.closest('[data-action]');if(!b)return;({'add-color':addColor,import:importMedia,save,open:openProject,new:newProject,undo,redo,split,delete:deleteSelected,duplicate:duplicateSelected,ripple:rippleDelete,zoomin:()=>{state.zoom=Math.min(2000,state.zoom*1.25);renderTimeline()},zoomout:()=>{state.zoom=Math.max(25,state.zoom/1.25);renderTimeline()},export:openRender,'add-video-track':()=>addTrack('video'),'add-audio-track':()=>addTrack('audio'),'add-text':addTextClip,marker:addMarker,'clear-cache':clearMediaCache}[b.dataset.action]||(()=>{}))()});
+document.addEventListener('click',e=>{let b=e.target.closest('[data-action]');if(!b)return;({'add-color':addColor,import:importMedia,save,open:openProject,new:newProject,undo,redo,split,delete:deleteSelected,duplicate:duplicateSelected,ripple:rippleDelete,zoomin:()=>setTimelineZoom(Math.min(2000,state.zoom*1.25)),zoomout:()=>setTimelineZoom(Math.max(25,state.zoom/1.25)),export:openRender,'add-video-track':()=>addTrack('video'),'add-audio-track':()=>addTrack('audio'),'add-text':addTextClip,marker:addMarker,'clear-cache':clearMediaCache}[b.dataset.action]||(()=>{}))()});
 $('#media-search').addEventListener('input',renderMedia);document.getElementById('proxy-toggle').addEventListener('change',()=>{seek(state.playhead);msg(proxyEnabled()?'Proxy preview on':'Proxy preview off (original files)')});$('#media-filter').addEventListener('change',renderMedia);$('#play-btn').onclick=togglePlay;$('#stop-btn').onclick=stop;$('#to-start').onclick=()=>seek(0);$('#to-end').onclick=()=>seek(duration());$('#prev-edit').onclick=()=>seekEditPoint(-1);$('#next-edit').onclick=()=>seekEditPoint(1);$('#fps').onchange=e=>{state.fps=Number(e.target.value);if(invalidateRenderPreviewIfChanged())previewAtPlayhead();renderTimeline();};
 $('#resolution').onchange=()=>{
  if(invalidateRenderPreviewIfChanged())previewAtPlayhead();

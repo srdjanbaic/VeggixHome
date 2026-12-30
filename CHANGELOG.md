@@ -2,6 +2,11 @@
 
 All notable changes to Veggix Home. Older notes (0.5.0 and the MLT development notes) are in [`docs/history/`](docs/history/).
 
+## 0.9.7
+
+- Zooming the timeline (Zoom + / Zoom -) keeps the playhead at the same place on the screen, so the view stays focused on it. If the playhead was out of view, it is brought to the middle.
+- Gentler magnetic snapping of clips: clips catch the playhead and the edges of other clips within about 5 px (at most 0.12 s) and let go after about 8 px, instead of 8 / 17 px. The time grid only snaps when you are zoomed in (150 px per second or more), so clips no longer jump by whole steps at low zoom. Hold Shift to move without snapping.
+
 ## 0.9.6
 
 - Black frame at the cut between clips, found and fixed in the export and in Render Preview: a clip that starts between two frames (for example after a split at 3.37 s) lost its last frame in the FFmpeg export. The start and end of every video, image and colour clip are now put on the frame grid, so touching clips stay touching. Tiny gaps are now also closed in the MLT export.
